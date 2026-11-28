@@ -2,6 +2,7 @@
 
 // Slovak translation. Add future languages as another header with these keys.
 static const char UI_LANGUAGE_SK[] PROGMEM = R"JSON({
+  "offlineDevice":"Odpojené: zariadenie neodpovedá","offlineNano":"Nano je odpojené",
   "tempDeviation":"Odchýlka teploty","avgDeviation":"Priemerná odchýlka",
   "requireLogin":"Vyžadovať prihlásenie (web aj OTA)","logout":"Odhlásiť","securityHint":"Jedno prihlásenie chráni web aj OTA. Prázdne heslo ponechá doterajšie.","firmwareFile":"Súbor firmvéru (.bin)","uploadFirmware":"Nahrať firmvér","selectFirmware":"Vyber súbor .bin.","confirmUpload":"Nahrať firmvér a reštartovať zariadenie?","uploading":"Nahrávam…","uploadDone":"Nahraté, zariadenie sa reštartuje…","uploadFailed":"Nahrávanie zlyhalo","reconnectManually":"Zariadenie neodpovedá, obnov stránku ručne (adresa sa mohla zmeniť).","err_invalid_hostname":"Neplatný hostname (písmená, číslice a pomlčka, najviac 32 znakov).","err_invalid_ip_configuration":"Neplatné nastavenie statickej IP.","err_invalid_time_settings":"Neplatné nastavenie času.","err_password_too_short":"Heslo musí mať aspoň 8 znakov.","err_set_password_first":"Najprv zadaj heslo.","err_invalid_request":"Neplatná požiadavka.","err_login_required":"Treba sa prihlásiť.","loginSubtitle":"Ovládanie oblátkovača","loginUsername":"Meno","loginPassword":"Heslo","signIn":"Prihlásiť sa","signingIn":"Prihlasujem…","loginFailed":"Nesprávne meno alebo heslo.","loginBlocked":"Priveľa pokusov, chvíľu počkaj.",
   "language":"Jazyk","dashboard":"Prehľad","settings":"Nastavenia","wifi":"Wi-Fi","ota":"OTA",
