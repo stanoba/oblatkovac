@@ -41,6 +41,7 @@ int menu_positon = 1;
 int lastPos1 = -1;
 int lastPos2 = -1;
 int run_state = 0;
+unsigned int wafer_count = 0;    // Finished wafers since power-on (not stored in EEPROM)
 
 // ################################  Functions  ################################
 
@@ -182,6 +183,11 @@ void loop(void)
   }
 
   if (reed_contact == LOW) {
+    // Lid opened after the countdown finished: one wafer done.
+    // The reset below prevents counting the same wafer twice.
+    if (time_countdown == 0) {
+      wafer_count++;
+    }
     time_countdown = set_time;
   } else {
     if (time_countdown > 0 && target_reached_once == 1) {
@@ -339,6 +345,13 @@ void loop(void)
         u8g2.print(time_countdown);
         u8g2.print(F(" s"));
       }
+
+      // Wafer counter, right-aligned in the bottom corner (smaller font)
+      char count_text[7]; // '#' + up to 5 digits + terminator
+      count_text[0] = '#';
+      utoa(wafer_count, count_text + 1, 10);
+      u8g2.setFont(u8g2_font_6x10_tr);
+      u8g2.drawStr(128 - u8g2.getStrWidth(count_text), 55, count_text);
      } // end temp==0 check
     } while (u8g2.nextPage());
   }
