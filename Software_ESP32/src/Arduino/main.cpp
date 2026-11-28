@@ -9,6 +9,13 @@
 #include "protocol.h"
 #include "firmware_version.h"
 
+// Opt-in latency log (WAFFLE_DEBUG_TIMING in shared_config.h): "[T] <millis> <event> <value>" on USB serial.
+#if WAFFLE_DEBUG_TIMING
+#define TIMING(label, value) do { Serial.print(F("[T] ")); Serial.print(millis()); Serial.print(F(" " label " ")); Serial.println(value); } while (0)
+#else
+#define TIMING(label, value) do { } while (0)
+#endif
+
 SoftwareSerial espLink(bridge::kNanoRxPin, bridge::kNanoTxPin);
 U8G2_SH1106_128X64_NONAME_1_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, i2c_scl_pin, i2c_sda_pin);
 // Sensor 0 corresponds to TEMP_SENSOR_0 (table 80) in Configuration.h and index 0 in heater_ttbl_map
@@ -34,6 +41,8 @@ static uint32_t lastCommandSeq = 0;
 static bool haveCommandSeq = false;
 static char rxLine[bridge::kMaxLineLength];
 static uint8_t rxLen = 0;
+static bool telemetryLid = false;     // lid state the ESP32 was last told
+static uint32_t lastFrameSentMs = 0;
 static bool buttonStable = HIGH;
 static bool buttonRaw = HIGH;
 static uint32_t buttonChangedAt = 0;
@@ -100,6 +109,7 @@ static void sendFrame(const char *payload) {
   espLink.print(payload); espLink.print('*');
   char hex[3]; snprintf(hex, sizeof(hex), "%02X", crc8(payload, strlen(payload)));
   espLink.println(hex);
+  lastFrameSentMs = millis();
 }
 
 static void sendEvent(const char *event, const char *value = nullptr) {
@@ -116,6 +126,10 @@ static void sendAck(const char *seq, bool accepted) {
 }
 
 static void sendTelemetry() {
+#if WAFFLE_DEBUG_TIMING
+  static bool reportedLid = false;
+  if (lidClosed != reportedLid) { reportedLid = lidClosed; TIMING("lid-sent", lidClosed); }
+#endif
   char out[bridge::kMaxLineLength];
   // AVR printf does not enable floating-point formatting by default; %.1f
   // becomes '?' on Nano. Encode tenths as integers and format the decimal
@@ -140,6 +154,7 @@ static void sendTelemetry() {
     targetC,
     durationS);
   sendFrame(out);
+  telemetryLid = lidClosed;
   lidOpenSeconds = 0;
 }
 
@@ -256,6 +271,11 @@ static void handleFrame(char *line) {
   displayOvertime = strtoul(overtime, nullptr, 10);
   uint8_t previousDisplayMode = displayMode;
   displayMode = (uint8_t)atoi(mode);
+#if WAFFLE_DEBUG_TIMING
+  static uint32_t receivedKey = 0;
+  const uint32_t key = ((uint32_t)displayMode << 24) | displayRemaining;
+  if (key != receivedKey) { receivedKey = key; TIMING("rx-mode", displayMode); TIMING("rx-remaining", displayRemaining); }
+#endif
   if (displayMode == 2 && previousDisplayMode != 2) {
     timerBeepActive = true;
     timerBeepOffAt = millis() + WAFFLE_BUZZER_BEEP_MS;
@@ -362,40 +382,128 @@ static void pollEncoder(uint32_t now) {
   }
 }
 
+// OLED graphics. The thermometer, clock and warning glyphs come from the original firmware in
+// ../Software; the flame and broken-link bitmaps (XBM) are local.
+static const unsigned char flameBits[] PROGMEM = {
+  0x40, 0x00, 0x60, 0x00, 0xe0, 0x00, 0xf0, 0x00, 0xf0, 0x01, 0xf8, 0x05,
+  0xfa, 0x0d, 0xfe, 0x07, 0xff, 0x0f, 0xcf, 0x0f, 0x87, 0x0f, 0x07, 0x0f,
+  0x07, 0x07, 0x8e, 0x07, 0xfc, 0x03, 0xf8, 0x01
+};
+static const unsigned char linkBrokenBits[] PROGMEM = {
+  0x00, 0x20, 0x04, 0x00, 0x00, 0x40, 0x02, 0x00, 0x00, 0xc0, 0x03, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xfe, 0x1f, 0xf8, 0x7f,
+  0xff, 0x3f, 0xfc, 0xff, 0x03, 0x00, 0x00, 0xc0, 0x03, 0x00, 0x00, 0xc0,
+  0x03, 0x00, 0x00, 0xc0, 0x03, 0x00, 0x00, 0xc0, 0x03, 0x00, 0x00, 0xc0,
+  0x03, 0x00, 0x00, 0xc0, 0xff, 0x3f, 0xfc, 0xff, 0xfe, 0x1f, 0xf8, 0x7f,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x03, 0x00,
+  0x00, 0x40, 0x02, 0x00, 0x00, 0x20, 0x04, 0x00
+};
+
+static const uint32_t kConnectingScreenMs = 3000UL;  // after boot, before "ESP32 OFFLINE" may show
+static bool warningPhase = true;                     // blinks the sensor warning
+
+static void drawSensorFaultScreen() {
+  if (warningPhase) {
+    oled.setFont(u8g2_font_streamline_interface_essential_circle_triangle_t);
+    oled.drawGlyph(53, 21, 0x33);
+  }
+  oled.setFont(u8g2_font_7x14B_tr);
+  oled.setCursor(25, 36); oled.print(F("TEMP SENSOR"));
+  oled.setCursor(22, 49); oled.print(F("DISCONNECTED"));
+  oled.setCursor(29, 63); oled.print(F("HEATER OFF"));
+}
+
+static void drawLinkLostScreen() {
+  oled.drawXBMP(48, 0, 32, 20, linkBrokenBits);
+  oled.setFont(u8g2_font_7x14B_tr);
+  oled.setCursor(18, 35); oled.print(F("ESP32 OFFLINE"));
+  oled.setCursor(29, 49); oled.print(F("HEATER OFF"));
+  // The plate may still be hot.
+  oled.setFont(u8g2_font_6x10_tr);
+  oled.setCursor(25, 61); oled.print(F("Temp: ")); oled.print(temperatureC, 1); oled.print(F(" C"));
+}
+
+static void drawConnectingScreen() {
+  oled.setFont(u8g2_font_7x14B_tr);
+  oled.setCursor(18, 38); oled.print(F("Connecting..."));
+}
+
+// Small ring plus "C": the _tr/_tn fonts have no degree sign.
+static void drawCelsius(uint8_t x, uint8_t baseline) {
+  oled.drawCircle(x + 2, baseline - 8, 2);
+  oled.setCursor(x + 7, baseline); oled.print('C');
+}
+
+// Every field starts at a fixed column, so nothing moves while a value blinks or changes width.
+static void drawMainScreen() {
+  oled.setFont(u8g2_font_streamline_weather_t);
+  oled.drawGlyph(4, 30, 0x36);   // thermometer
+  oled.setFont(u8g2_font_streamline_interface_essential_circle_triangle_t);
+  oled.drawGlyph(0, 63, 0x36);   // clock
+  if (heaterOn) oled.drawXBMP(114, 24, 12, 16, flameBits);
+
+  // Measured temperature, large and right aligned to x = 88 (digits 13 px, dot 7 px).
+  oled.setFont(u8g2_font_helvB18_tn);
+  const uint8_t integerDigits = temperatureC >= 99.95f ? 3 : (temperatureC >= 9.95f ? 2 : 1);
+  oled.setCursor(88 - (integerDigits * 13 + 20), 20); oled.print(temperatureC, 1);
+
+  oled.setFont(u8g2_font_7x14B_tr);
+  drawCelsius(91, 20);
+
+  // Set temperature - blinks when encoderEditMode == 1. Padded to 3 digits.
+  oled.setCursor(30, 38); oled.print(F("Set "));
+  if (encoderEditMode != 1 || blinkState) {
+    if (targetC < 100) oled.print(' ');
+    oled.print(targetC);
+    drawCelsius(30 + 7 * 7 + 3, 38);
+  }
+
+  // Time / countdown. The clock icon is the label. While the time is being edited (encoderEditMode == 2)
+  // the blinking set time replaces the countdown or overtime; they return when editing ends.
+  oled.setCursor(30, 58);
+  const bool editingTime = encoderEditMode == 2;
+  if (!editingTime && displayMode == 2) {
+    oled.print(F("+ ")); oled.print(displayOvertime); oled.print(F(" s"));
+  } else if (!editingTime || blinkState) {
+    const uint32_t seconds = (!editingTime && displayMode == 1) ? displayRemaining : (uint32_t)durationS;
+    if (seconds < 10) oled.print(' ');
+    oled.print(seconds); oled.print(F(" s"));
+  }
+
+  // Wafer counter on its own in the bottom right corner; room for "#9999".
+  oled.setFont(u8g2_font_6x10_tr);
+  oled.setCursor(98, 58); oled.print('#'); oled.print(displayCount);
+}
+
+// A sensor fault has priority over a lost link; both already force the heater off in loop().
 static void renderDisplay() {
+  const bool connecting = !linkUp && !haveCommandSeq && millis() < kConnectingScreenMs;
   oled.firstPage(); do {
-    oled.setFont(u8g2_font_6x12_tf);
-    oled.setCursor(0, 12); oled.print(linkUp ? "ESP online" : "ESP offline - heater OFF");
-    oled.setCursor(0, 27); oled.print("Temp: ");
-    if (isnan(temperatureC)) oled.print("ERR");
-    else { oled.print(temperatureC,1); oled.print(" C"); }
-
-    // Line 3: Set temperature - blinks when encoderEditMode == 1
-    oled.setCursor(0, 42);
-    oled.print("Set: ");
-    if (encoderEditMode == 1 && !blinkState) {
-      oled.print("   ");  // blank during blink-off phase
-    } else {
-      oled.print(targetC); oled.print(" C");
-    }
-    oled.print("  "); oled.print(heaterOn ? "HEAT ON" : "OFF");
-
-    // Line 4: Time / countdown - blinks when encoderEditMode == 2
-    oled.setCursor(0, 57);
-    if (displayMode == 2) {
-      oled.print("+ "); oled.print(displayOvertime); oled.print(" s");
-    } else if (displayMode == 1) {
-      oled.print("Time: "); oled.print(displayRemaining); oled.print(" s");
-    } else {
-      oled.print("Set: ");
-      if (encoderEditMode == 2 && !blinkState) {
-        oled.print("   ");  // blank during blink-off phase
-      } else {
-        oled.print(durationS); oled.print(" s");
-      }
-    }
-    oled.print("  #"); oled.print(displayCount);
+    if (faultSensor) drawSensorFaultScreen();
+    else if (connecting) drawConnectingScreen();
+    else if (!linkUp) drawLinkLostScreen();
+    else drawMainScreen();
   } while (oled.nextPage());
+}
+
+// Everything renderDisplay() shows. A redraw takes over 100 ms and blocks loop(), so it runs only when this changes.
+struct DisplayContent {
+  int16_t tempTenths, target, duration;
+  uint32_t remaining, overtime, count;
+  uint8_t flags, mode, editMode;
+};
+
+static DisplayContent currentDisplayContent() {
+  DisplayContent c;
+  memset(&c, 0, sizeof(c));
+  const bool connecting = !linkUp && !haveCommandSeq && millis() < kConnectingScreenMs;
+  c.tempTenths = isnan(temperatureC) ? -1 : (int16_t)(temperatureC * 10.0f + 0.5f);
+  c.target = targetC; c.duration = durationS;
+  c.remaining = displayRemaining; c.overtime = displayOvertime; c.count = displayCount;
+  c.mode = displayMode; c.editMode = encoderEditMode;
+  c.flags = (faultSensor ? 1 : 0) | (linkUp ? 2 : 0) | (connecting ? 4 : 0) | (heaterOn ? 8 : 0)
+          | ((encoderEditMode != 0 && blinkState) ? 16 : 0) | ((faultSensor && warningPhase) ? 32 : 0);
+  return c;
 }
 
 void setup() {
@@ -441,6 +549,17 @@ void loop() {
     else if (openStartedAt) { lidOpenSeconds=(now-openStartedAt)/1000; openStartedAt=0; }
   } else if (rawClosed == prevLidClosed && now-lidTransitionAt >= 50) lidClosed=rawClosed;
 
+#if WAFFLE_DEBUG_TIMING
+  static bool loggedLid = false;
+  if (lidClosed != loggedLid) { loggedLid = lidClosed; TIMING("lid-edge", lidClosed); }
+#endif
+
+  // Report a lid change at once instead of waiting for the next poll. Not while a command is arriving: SoftwareSerial
+  // cannot receive while it sends. If this frame gets lost, the reply to the next poll carries the same state.
+  if (linkUp && lidClosed != telemetryLid && rxLen == 0 && !espLink.available() && millis() - lastFrameSentMs >= 50) {
+    sendTelemetry();
+  }
+
   bool rawButton = digitalRead(start_stop_button_pin);
   if (rawButton != buttonRaw) { buttonRaw=rawButton; buttonChangedAt=now; }
   if (now-buttonChangedAt>=30 && buttonRaw!=buttonStable) {
@@ -469,6 +588,7 @@ void loop() {
   }
   if (now-lastSample >= 500) {
     lastSample=now;
+    warningPhase = !warningPhase;
     temperatureC=therm1.analog2temp();
     faultSensor = isnan(temperatureC) || temperatureC < 1.0f || temperatureC > 250.0f;
     displayNeedsUpdate = true;
@@ -513,9 +633,22 @@ void loop() {
   }
 
   // Render display during the safe quiet window after serial frame processing
+  static DisplayContent drawn;
+  static bool drawnOnce = false;
   if (displayNeedsUpdate && now-lastDisplay >= 200) {
-    lastDisplay=now;
     displayNeedsUpdate=false;
+    const DisplayContent content = currentDisplayContent();
+    if (drawnOnce && memcmp(&content, &drawn, sizeof(content)) == 0) return;  // last statement of loop()
+    drawn = content; drawnOnce = true;
+    lastDisplay=now;
+#if WAFFLE_DEBUG_TIMING
+    const uint32_t drawStartMs = millis();
+#endif
     renderDisplay();
+#if WAFFLE_DEBUG_TIMING
+    static uint32_t shownKey = 0;
+    const uint32_t key = ((uint32_t)displayMode << 24) | displayRemaining;
+    if (key != shownKey) { shownKey = key; TIMING("shown-remaining", displayRemaining); TIMING("draw-ms", millis() - drawStartMs); }
+#endif
   }
 }

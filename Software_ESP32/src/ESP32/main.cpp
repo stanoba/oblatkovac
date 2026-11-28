@@ -17,6 +17,13 @@
 #include "web_ui.h"
 #include "login_ui.h"
 
+// Opt-in latency log (WAFFLE_DEBUG_TIMING in shared_config.h): "[T] <millis> <event> <value>" on USB serial.
+#if WAFFLE_DEBUG_TIMING
+#define TIMING(label, value) do { Serial.print(F("[T] ")); Serial.print(millis()); Serial.print(F(" " label " ")); Serial.println(value); } while (0)
+#else
+#define TIMING(label, value) do { } while (0)
+#endif
+
 using namespace bridge;
 static volatile uint32_t idleTicks = 0;
 static uint32_t maxIdleTicks = 0;
@@ -36,6 +43,8 @@ static HeaterEvent heaterEvents[200];
 static uint16_t histHead=0, histCount=0, activityHead=0, activityCount=0;
 static uint16_t heaterHead=0, heaterCount=0;
 static uint32_t bootMs=0, configWaitStartedMs=0, lastSampleMs=0, lastControlMs=0, lastNanoFrameMs=0, lastHelloMs=0;
+// Set when the Nano should hear about a change before the next 500 ms poll (lid moved, countdown second ticked).
+static bool controlDue=false;
 static uint32_t seq=0, lastNanoSeq=0, lastAckSeq=0, settingsCommandSeq=0, completed=0, openingEvents=0;
 static float tempC=NAN;
 static bool lidClosed=false, heaterOn=false, sensorFault=true, nanoUp=false, nanoHeartbeatReady=false, runEnabled=false;
@@ -46,6 +55,7 @@ static uint32_t bakeStartedMs=0, bakeElapsedS=0, overtimeS=0;
 static uint32_t lidOpenStartMs=0;
 static uint32_t settingsChangedMs=0;
 static bool encoderTimeMode=false, settingsDirty=false;
+static uint8_t encoderEditState=0; // as reported by the Nano: 0 not editing, 1 temperature, 2 time
 static bool haveHeaterState=false;
 static bool previousNanoUp=false;
 static bool haveNanoSeq=false, nanoSessionStarted=false, lastAckOk=false, settingsSyncPending=false;
@@ -122,9 +132,10 @@ static void parseNano(char *line){if(!validFrame(line)){Serial.printf("[ESP CRC 
     bool wasClosed=lidClosed,wasHeater=heaterOn;if(t){float v=atof(t);tempC=(v<0||v>250)?NAN:v;}if(closed)lidClosed=atoi(closed)!=0;if(heat)heaterOn=atoi(heat)!=0;if(fault)sensorFault=atoi(fault)!=0;if(!haveHeaterState){addHeaterEvent(uptimeS(),currentIndicatorState(),true);haveHeaterState=true;}else if(wasHeater!=heaterOn){addHeaterEvent(uptimeS(),currentIndicatorState());addActivity(heaterOn?"heater_on":"heater_off");}
     if(runEnabled&&!initialPreheatDone&&!isnan(tempC)&&tempC>=targetC){initialPreheatDone=true;addHeaterEvent(uptimeS(),currentIndicatorState());addActivity("temp_reached",(int32_t)lroundf(tempC));}
     if(wasClosed&&!lidClosed){lidOpenStartMs=millis();openingEvents++;addActivity("lid_open");if(bakeState==2)completeBake();else {bakeState=0;bakeElapsedS=0;overtimeS=0;}}
+    if(wasClosed!=lidClosed){controlDue=true;TIMING("lid-rx",lidClosed);}
     if(!wasClosed&&lidClosed&&lidOpenStartMs){uint32_t d=(millis()-lidOpenStartMs)/1000;lidOpenDurationSum+=d;lidOpenDurationN++;addActivity("lid_closed",d);lidOpenStartMs=0;}
     if(legacyT&&legacyD){int lt=atoi(legacyT),ld=atoi(legacyD);if(lt>=WAFFLE_MIN_TEMPERATURE_C&&lt<=WAFFLE_MAX_TEMPERATURE_C&&ld>=WAFFLE_MIN_BAKE_TIME_S&&ld<=WAFFLE_MAX_BAKE_TIME_S){if(importTargetPending||targetC<WAFFLE_MIN_TEMPERATURE_C||targetC>WAFFLE_MAX_TEMPERATURE_C){targetC=lt;prefs.putInt("target",lt);importTargetPending=false;}if(importDurationPending||durationS<WAFFLE_MIN_BAKE_TIME_S||durationS>WAFFLE_MAX_BAKE_TIME_S){durationS=ld;prefs.putInt("duration",ld);importDurationPending=false;}}}
-    if(editMode)encoderTimeMode=atoi(editMode)==2;
+    if(editMode){encoderEditState=(uint8_t)atoi(editMode);encoderTimeMode=encoderEditState==2;}
     nanoHeartbeatReady=nanoLinkFlag&&atoi(nanoLinkFlag)!=0;
     if(openS&&atoi(openS)>0){} // duration is measured locally between stable transitions
   } else if(!strcmp(kind,"EV")){char *ev=strtok_r(nullptr,",",&save);if(ev&&!strcmp(ev,"START")){if(nanoUp&&!sensorFault){runEnabled=true;initialPreheatDone=(!isnan(tempC)&&tempC>=targetC);addHeaterEvent(uptimeS(),currentIndicatorState());addActivity("run_started");Serial.println(F("[ESP] Local START accepted"));}else Serial.println(F("[ESP] Local START rejected: Nano offline or sensor fault"));}else if(ev&&!strcmp(ev,"STOP")){runEnabled=false;bakeState=0;initialPreheatDone=false;addHeaterEvent(uptimeS(),currentIndicatorState());addActivity("run_stopped");Serial.println(F("[ESP] Local STOP received"));}else if(ev&&!strcmp(ev,"SET")){char *t=strtok_r(nullptr,",",&save);char *d=strtok_r(nullptr,",",&save);int newTarget=t?atoi(t):-1,newDuration=d?atoi(d):-1;if(!importTargetPending&&!importDurationPending&&newTarget>=WAFFLE_MIN_TEMPERATURE_C&&newTarget<=WAFFLE_MAX_TEMPERATURE_C&&newDuration>=WAFFLE_MIN_BAKE_TIME_S&&newDuration<=WAFFLE_MAX_BAKE_TIME_S){if(targetC!=newTarget){addActivity("target_changed",newTarget);if(newTarget>targetC&&tempC<newTarget)initialPreheatDone=false;}if(durationS!=newDuration)addActivity("time_changed",newDuration);targetC=newTarget;durationS=newDuration;settingsDirty=true;settingsChangedMs=millis();Serial.printf("[ESP] Nano settings changed: target=%d C, duration=%d s\n",targetC,durationS);}}else if(ev&&!strcmp(ev,"ENC")){char *deltaText=strtok_r(nullptr,",",&save);int delta=deltaText?atoi(deltaText):0;if(!importTargetPending&&!importDurationPending&&delta){if(encoderTimeMode){durationS=constrain(durationS+delta,WAFFLE_MIN_BAKE_TIME_S,WAFFLE_MAX_BAKE_TIME_S);addActivity("time_changed",durationS);}else{int nextTarget=constrain(targetC+delta,WAFFLE_MIN_TEMPERATURE_C,WAFFLE_MAX_TEMPERATURE_C);if(nextTarget>targetC&&tempC<nextTarget)initialPreheatDone=false;targetC=nextTarget;addActivity("target_changed",targetC);}settingsDirty=true;settingsChangedMs=millis();Serial.printf("[ESP] Encoder changed setting: target=%d C, duration=%d s\n",targetC,durationS);}}}
@@ -135,10 +146,15 @@ Serial.printf("[ESP RX] %s\n",rxLine);
 #endif
 parseNano(rxLine);rxLen=0;}}else if(rxLen<sizeof(rxLine)-1)rxLine[rxLen++]=c;else rxLen=0;}}
 
-static void updateBake(){uint32_t now=millis();if(!nanoUp||sensorFault||!runEnabled){bakeState=0;initialPreheatDone=false;return;}if(!initialPreheatDone){if(!isnan(tempC)&&tempC>=targetC){initialPreheatDone=true;addHeaterEvent(uptimeS(),currentIndicatorState());addActivity("temp_reached",(int32_t)lroundf(tempC));}}if(!lidClosed){if(bakeState==1){bakeState=0;}return;}if(bakeState==0){if(!initialPreheatDone)return;bakeState=1;bakeStartedMs=now;bakeElapsedS=0;overtimeS=0;}if(bakeState==1){bakeElapsedS=(now-bakeStartedMs)/1000;if(bakeElapsedS>=durationS){bakeState=2;addActivity("timer_done",durationS);}}if(bakeState==2)overtimeS=(now-bakeStartedMs)/1000-durationS;}
+static void updateBake(){uint32_t now=millis();if(!nanoUp||sensorFault||!runEnabled){bakeState=0;initialPreheatDone=false;return;}if(!initialPreheatDone){if(!isnan(tempC)&&tempC>=targetC){initialPreheatDone=true;addHeaterEvent(uptimeS(),currentIndicatorState());addActivity("temp_reached",(int32_t)lroundf(tempC));}}if(!lidClosed){if(bakeState==1){bakeState=0;}return;}if(bakeState==0){if(!initialPreheatDone)return;bakeState=1;bakeStartedMs=now;TIMING("bake-start",durationS);bakeElapsedS=0;overtimeS=0;}
+  // The set time may change during a bake, so countdown or overtime follows from the elapsed time on every pass.
+  if(bakeState!=0){bakeElapsedS=(now-bakeStartedMs)/1000;const uint32_t limit=(uint32_t)durationS;if(bakeElapsedS>=limit){if(bakeState==1){bakeState=2;addActivity("timer_done",durationS);}overtimeS=bakeElapsedS-limit;}else{bakeState=1;overtimeS=0;}}}
 
 static void sendNanoHello(){char out[32];snprintf(out,sizeof(out),"CMD,%lu,HELLO",(unsigned long)++seq);sendFrame(out);lastHelloMs=millis();nanoSessionStarted=true;haveNanoSeq=false;}
-static void sendNanoState(){uint32_t rem=bakeState==1&&bakeElapsedS<durationS?durationS-bakeElapsedS:0;int sT=constrain(targetC,WAFFLE_MIN_TEMPERATURE_C,WAFFLE_MAX_TEMPERATURE_C),sD=constrain(durationS,WAFFLE_MIN_BAKE_TIME_S,WAFFLE_MAX_BAKE_TIME_S);char out[kMaxLineLength];snprintf(out,sizeof(out),"CMD,%lu,STATE,%d,%d,%u,%lu,%lu,%lu,%u",(unsigned long)++seq,sT,sD,runEnabled?1:0,(unsigned long)completed,(unsigned long)rem,(unsigned long)overtimeS,(unsigned)bakeState);sendFrame(out);}
+// Seconds shown as remaining: whole seconds still to go, rounded down, so the number changes as soon as the bake
+// starts. It reads 0 during the last second; the bake still ends (and beeps) after the full set time.
+static uint32_t remainingS(){return bakeState==1&&bakeElapsedS<(uint32_t)durationS?(uint32_t)durationS-bakeElapsedS-1:0;}
+static void sendNanoState(){uint32_t rem=remainingS();int sT=constrain(targetC,WAFFLE_MIN_TEMPERATURE_C,WAFFLE_MAX_TEMPERATURE_C),sD=constrain(durationS,WAFFLE_MIN_BAKE_TIME_S,WAFFLE_MAX_BAKE_TIME_S);char out[kMaxLineLength];snprintf(out,sizeof(out),"CMD,%lu,STATE,%d,%d,%u,%lu,%lu,%lu,%u",(unsigned long)++seq,sT,sD,runEnabled?1:0,(unsigned long)completed,(unsigned long)rem,(unsigned long)overtimeS,(unsigned)bakeState);sendFrame(out);}
 static void sendNanoSettings(){settingsCommandSeq=++seq;int sT=constrain(targetC,WAFFLE_MIN_TEMPERATURE_C,WAFFLE_MAX_TEMPERATURE_C),sD=constrain(durationS,WAFFLE_MIN_BAKE_TIME_S,WAFFLE_MAX_BAKE_TIME_S);char out[48];snprintf(out,sizeof(out),"CMD,%lu,SET,%d,%d",(unsigned long)settingsCommandSeq,sT,sD);sendFrame(out);}
 
 static const char *resetReasonName(){switch(esp_reset_reason()){case ESP_RST_POWERON:return "Power-on";case ESP_RST_EXT:return "External";case ESP_RST_SW:return "Software";case ESP_RST_PANIC:return "Panic";case ESP_RST_INT_WDT:return "Interrupt watchdog";case ESP_RST_TASK_WDT:return "Task watchdog";case ESP_RST_WDT:return "Watchdog";case ESP_RST_DEEPSLEEP:return "Deep sleep";case ESP_RST_BROWNOUT:return "Brownout";case ESP_RST_SDIO:return "SDIO";default:return "Unknown";}}
@@ -153,7 +169,7 @@ static String statusJson(){
   j="{\"temp\":"+(isnan(tempC)?String("null"):String(tempC,1))+",\"target\":"+String(targetC)+",\"duration\":"+String(durationS)+",\"minTemp\":"+String(WAFFLE_MIN_TEMPERATURE_C)+",\"maxTemp\":"+String(WAFFLE_MAX_TEMPERATURE_C)+",\"minTime\":"+String(WAFFLE_MIN_BAKE_TIME_S)+",\"maxTime\":"+String(WAFFLE_MAX_BAKE_TIME_S);
   j+=",\"auth\":"+String(authEnabled?"true":"false")+",\"ntpEnabled\":"+String(ntpEnabled?"true":"false")+",\"ntpServer\":\""+jsonEscape(ntpServerName)+"\",\"timezone\":\""+jsonEscape(timezoneName)+"\",\"timeFormat\":\""+timeFormat+"\",\"timeSynced\":"+String(timeSynced?"true":"false")+",\"epoch\":"+String((uint32_t)epoch);
   j+=",\"staticIpEnabled\":"+String(staticIpEnabled?"true":"false")+",\"staticIp\":\""+jsonEscape(staticIpText.length()?staticIpText:ip)+"\",\"subnet\":\""+jsonEscape(staticIpEnabled?subnetText:subnet)+"\",\"gateway\":\""+jsonEscape(staticIpEnabled?gatewayText:gateway)+"\",\"dns\":\""+jsonEscape(staticIpEnabled?dnsText:dnsServer)+"\",\"currentSubnet\":\""+subnet+"\",\"currentGateway\":\""+gateway+"\",\"currentDns\":\""+dnsServer+"\"";
-  j+=",\"encoderMode\":"+String(encoderTimeMode?"\"time\"":"\"temperature\"")+",\"nanoAckSeq\":"+String(lastAckSeq)+",\"nanoAckOk\":"+String(lastAckOk?"true":"false")+",\"heater\":"+String(heaterOn?"true":"false")+",\"lidClosed\":"+String(lidClosed?"true":"false")+",\"nanoOnline\":"+String(nanoUp?"true":"false")+",\"fault\":"+String(sensorFault?"true":"false")+",\"run\":"+String(runEnabled?"true":"false")+",\"count\":"+String(completed)+",\"remaining\":"+String(bakeState==1&&bakeElapsedS<durationS?durationS-bakeElapsedS:0)+",\"overtime\":"+String(overtimeS);
+  j+=",\"encoderMode\":"+String(encoderEditState==2?"\"time\"":(encoderEditState==1?"\"temperature\"":"\"none\""))+",\"nanoAckSeq\":"+String(lastAckSeq)+",\"nanoAckOk\":"+String(lastAckOk?"true":"false")+",\"heater\":"+String(heaterOn?"true":"false")+",\"lidClosed\":"+String(lidClosed?"true":"false")+",\"nanoOnline\":"+String(nanoUp?"true":"false")+",\"fault\":"+String(sensorFault?"true":"false")+",\"run\":"+String(runEnabled?"true":"false")+",\"count\":"+String(completed)+",\"remaining\":"+String(remainingS())+",\"overtime\":"+String(overtimeS);
   j+=",\"bakeAvg\":"+(isnan(avgBake())?String("null"):String(avgBake(),1))+",\"openAvg\":"+(isnan(avgOpen())?String("null"):String(avgOpen(),1))+",\"rate\":"+(isnan(ratePerHour())?String("null"):String(ratePerHour(),1))+",\"uptime\":"+String(uptimeS())+",\"wifiConnected\":"+String(WiFi.status()==WL_CONNECTED?"true":"false")+",\"wifiSsid\":\""+jsonEscape(ssid)+"\",\"wifiRssi\":"+String(WiFi.status()==WL_CONNECTED?WiFi.RSSI():0)+",\"ip\":\""+ip+"\",\"hostname\":\""+jsonEscape(deviceHostname)+"\"";
   float chipT=temperatureRead();
   j+=",\"freeHeap\":"+String(ESP.getFreeHeap())+",\"minFreeHeap\":"+String(ESP.getMinFreeHeap())+",\"maxAllocHeap\":"+String(ESP.getMaxAllocHeap())+",\"cpuMhz\":"+String(ESP.getCpuFreqMHz())+",\"cpuLoad\":"+String(cpuLoad,1)+",\"flashSize\":"+String(ESP.getFlashChipSize())+",\"sketchFree\":"+String(ESP.getFreeSketchSpace())+",\"chip\":\""+String(ESP.getChipModel())+"\",\"chipRevision\":"+String(ESP.getChipRevision())+",\"chipTemp\":"+(isnan(chipT)?String("null"):String(chipT,1))+",\"resetReason\":\""+String(resetReasonName())+"\"}";
@@ -349,8 +365,14 @@ void loop(){
   if((importTargetPending||importDurationPending)&&now-configWaitStartedMs>=1500){if(importTargetPending)prefs.putInt("target",targetC);if(importDurationPending)prefs.putInt("duration",durationS);importTargetPending=false;importDurationPending=false;}
   if(settingsDirty&&now-settingsChangedMs>=2000){prefs.putInt("target",targetC);prefs.putInt("duration",durationS);settingsDirty=false;}
   updateBake();if(now-lastSampleMs>=10000){lastSampleMs=now;addSample();}
-  if(now-lastControlMs>=500&&(!importTargetPending&&!importDurationPending)){
-    lastControlMs=now;
+  static uint32_t lastBakeTick=0;const uint32_t bakeTick=((uint32_t)bakeState<<24)|bakeElapsedS;
+  if(bakeTick!=lastBakeTick){lastBakeTick=bakeTick;controlDue=true;}
+  // At least 200 ms between messages, so the Nano has finished replying (its serial port cannot send and receive at once).
+  if((now-lastControlMs>=500||(controlDue&&nanoUp&&now-lastControlMs>=200))&&(!importTargetPending&&!importDurationPending)){
+    lastControlMs=now;controlDue=false;
+#if WAFFLE_DEBUG_TIMING
+    static uint32_t sentTick=0;if(nanoUp&&bakeTick!=sentTick){sentTick=bakeTick;TIMING("tx-elapsed",bakeElapsedS);}
+#endif
     if(!nanoUp){
       heaterOn=false;
       if(!nanoSessionStarted||now-lastHelloMs>=500)sendNanoHello();

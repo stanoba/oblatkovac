@@ -12,3 +12,4 @@
 #define WAFFLE_ENCODER_EDIT_TIMEOUT_MS 10000UL  // Exit edit mode after 10 s idle.
 #define WAFFLE_BUZZER_BEEP_MS 1000UL
 #define WAFFLE_DEBUG 0  // Set to 1 to print verbose UART frame diagnostics.
+#define WAFFLE_DEBUG_TIMING 0  // Set to 1 to log lid -> countdown -> display timing.
