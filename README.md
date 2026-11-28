@@ -10,15 +10,21 @@ The firmware source is in [Software](Software/) folder.
 
 Build with PlatformIO, see `platformio.ini` for board environments.
 
-### ESP32 web interface
+### ESP32 + Nano version with web interface
 
-The ESP32-C3 firmware serves a responsive Dashboard and a separate Settings page. The dashboard provides live temperature and setpoint, a single state-aware Start/Stop control, bake statistics, and a history chart with actual temperature, setpoint, heater state, and the lid as a digital 0/1 signal. It includes a 15-minute view, a 100-entry activity log held in RAM, and three-column network, appliance, and ESP32 diagnostics. Durations in the web interface are shown in seconds. The page refreshes data over AJAX and supports light, dark, and automatic themes.
+[Software_ESP32](Software_ESP32/) is the newer two-board design: an ESP32-C3 serves a dashboard and settings page (English and Slovak, light and dark theme, optional login, firmware upload from the browser, Prometheus metrics), while the Arduino Nano handles the sensor, relay, encoder and OLED display.
 
-Settings includes language selection, DHCP/static IP and device hostname (with a MAC suffix by default), NTP server, timezone, 12/24-hour format, independent Web UI and OTA login switches, restart and reset actions. The firmware exposes `/metrics` for Prometheus and serves the SVG favicon at both `/favicon.svg` and `/favicon.ico`.
+Features, screenshots, build instructions, API and safety behavior are documented in [Software_ESP32/README.md](Software_ESP32/README.md).
 
-The web API uses `GET /api/status`, `/api/history`, and `/api/events` for dashboard data; `/api/events` returns the recent activity log and heater history. State-changing controls use `POST /api/control` with `cmd=RUN` or `cmd=STOP`; bake settings use `POST /api/settings` with `target` and `duration`. Opening `/api/control` in a browser sends GET and returns HTTP 405 because that route changes state only through POST.
+## Screenshots
 
-From the `Software_ESP32/` directory, build the ESP32-C3 firmware with `pio run -e esp32c3` (or use the OTA environment when uploading over Wi-Fi).
+<img src="Software_ESP32/img/dashboard.jpg" alt="Dashboard with status cards, temperature history chart and diagnostics" width="900">
+
+<img src="Software_ESP32/img/dashboard-dark.jpg" alt="Dashboard in the dark theme" width="900">
+
+<img src="Software_ESP32/img/wifi.jpg" alt="Wi-Fi setup page with scanned networks" width="600">
+
+<img src="Software_ESP32/img/settings.jpg" alt="Settings page with system actions, firmware upload, network and time settings" width="600">
 
 ## Bundled libraries
 

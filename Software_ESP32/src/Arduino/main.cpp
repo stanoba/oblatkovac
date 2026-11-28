@@ -62,6 +62,16 @@ static int8_t encoderSteps = 0;
 static bool encoderButtonStable = HIGH;
 static bool encoderButtonRaw = HIGH;
 static uint32_t encoderButtonChangedAt = 0;
+// Encoder button: a short press (acts on release) changes the edit mode, holding it shows the ESP32 IP address.
+static const uint16_t kShortPressMaxMs = 1000;
+static const uint16_t kIpHoldMs = 3000;
+static const uint16_t kIpScreenMs = 5000;
+static uint32_t encoderPressStartedMs = 0;
+static uint32_t ipScreenShownMs = 0;
+static bool encoderPressPending = false;
+static bool ipScreenActive = false;
+static uint32_t espIp = 0;        // from STATE, first octet in the top byte; 0 = none
+static bool espIpIsAp = false;    // address of the ESP32 setup network
 static uint32_t lastDisplay = 0;
 static bool displayNeedsUpdate = true;
 // Reversed from the previous mapping so clockwise rotation increases values.
@@ -269,6 +279,9 @@ static void handleFrame(char *line) {
   displayCount = strtoul(count, nullptr, 10);
   displayRemaining = strtoul(remaining, nullptr, 10);
   displayOvertime = strtoul(overtime, nullptr, 10);
+  const char *ipField = strtok_r(nullptr, ",", &save);  // optional: older ESP32 firmware does not send it
+  espIpIsAp = ipField && ipField[0] == 'P';  // 'P' = setup network, never a hex digit
+  espIp = ipField ? strtoul(ipField + (espIpIsAp ? 1 : 0), nullptr, 16) : 0;
   uint8_t previousDisplayMode = displayMode;
   displayMode = (uint8_t)atoi(mode);
 #if WAFFLE_DEBUG_TIMING
@@ -359,13 +372,35 @@ static void pollEncoder(uint32_t now) {
   if (now - encoderButtonChangedAt >= 50 && raw != encoderButtonStable) {
     encoderButtonStable = raw;
     if (encoderButtonStable == LOW) {
-      // Cycle: 0 (idle) -> 1 (temp) -> 2 (time) -> 0 (idle)
-      encoderEditMode = (encoderEditMode + 1) % 3;
-      encoderIdleMs = now;
-      blinkState = true;
-      lastBlinkMs = now;
-      displayNeedsUpdate = true;
+      encoderPressStartedMs = now;
+      encoderPressPending = true;
+      if (ipScreenActive) {  // a press only closes the IP screen
+        ipScreenActive = false;
+        encoderPressPending = false;
+        displayNeedsUpdate = true;
+      }
+    } else if (encoderPressPending) {
+      encoderPressPending = false;
+      if (now - encoderPressStartedMs < kShortPressMaxMs) {
+        // Cycle: 0 (idle) -> 1 (temp) -> 2 (time) -> 0 (idle)
+        encoderEditMode = (encoderEditMode + 1) % 3;
+        encoderIdleMs = now;
+        blinkState = true;
+        lastBlinkMs = now;
+        displayNeedsUpdate = true;
+      }
     }
+  }
+
+  if (encoderPressPending && encoderButtonStable == LOW && now - encoderPressStartedMs >= kIpHoldMs) {
+    encoderPressPending = false;  // the release that follows does nothing
+    ipScreenActive = true;
+    ipScreenShownMs = now;
+    displayNeedsUpdate = true;
+  }
+  if (ipScreenActive && now - ipScreenShownMs >= kIpScreenMs) {
+    ipScreenActive = false;
+    displayNeedsUpdate = true;
   }
 
   // Auto-return to idle after 5 seconds of no button press
@@ -475,6 +510,26 @@ static void drawMainScreen() {
   oled.setCursor(98, 58); oled.print('#'); oled.print(displayCount);
 }
 
+static uint8_t decimalDigits(uint8_t value) { return value >= 100 ? 3 : (value >= 10 ? 2 : 1); }
+
+// Longest address is 15 characters of 7 px = 105 px.
+static void drawIpScreen() {
+  oled.setFont(u8g2_font_7x14B_tr);
+  oled.setCursor(36, 20); oled.print(F("ESP32 IP"));
+  if (espIp == 0) {
+    oled.setCursor(46, 42); oled.print(F("No IP"));
+    return;
+  }
+  const uint8_t a = espIp >> 24, b = espIp >> 16, c = espIp >> 8, d = espIp;
+  const uint8_t length = 3 + decimalDigits(a) + decimalDigits(b) + decimalDigits(c) + decimalDigits(d);
+  oled.setCursor((128 - 7 * length) / 2, 42);
+  oled.print(a); oled.print('.'); oled.print(b); oled.print('.'); oled.print(c); oled.print('.'); oled.print(d);
+  if (espIpIsAp) {
+    oled.setFont(u8g2_font_6x10_tr);
+    oled.setCursor(22, 60); oled.print(F("Wi-Fi setup AP"));
+  }
+}
+
 // A sensor fault has priority over a lost link; both already force the heater off in loop().
 static void renderDisplay() {
   const bool connecting = !linkUp && !haveCommandSeq && millis() < kConnectingScreenMs;
@@ -482,6 +537,7 @@ static void renderDisplay() {
     if (faultSensor) drawSensorFaultScreen();
     else if (connecting) drawConnectingScreen();
     else if (!linkUp) drawLinkLostScreen();
+    else if (ipScreenActive) drawIpScreen();
     else drawMainScreen();
   } while (oled.nextPage());
 }
@@ -489,7 +545,7 @@ static void renderDisplay() {
 // Everything renderDisplay() shows. A redraw takes over 100 ms and blocks loop(), so it runs only when this changes.
 struct DisplayContent {
   int16_t tempTenths, target, duration;
-  uint32_t remaining, overtime, count;
+  uint32_t remaining, overtime, count, ip;
   uint8_t flags, mode, editMode;
 };
 
@@ -501,8 +557,10 @@ static DisplayContent currentDisplayContent() {
   c.target = targetC; c.duration = durationS;
   c.remaining = displayRemaining; c.overtime = displayOvertime; c.count = displayCount;
   c.mode = displayMode; c.editMode = encoderEditMode;
+  c.ip = ipScreenActive ? espIp : 0;
   c.flags = (faultSensor ? 1 : 0) | (linkUp ? 2 : 0) | (connecting ? 4 : 0) | (heaterOn ? 8 : 0)
-          | ((encoderEditMode != 0 && blinkState) ? 16 : 0) | ((faultSensor && warningPhase) ? 32 : 0);
+          | ((encoderEditMode != 0 && blinkState) ? 16 : 0) | ((faultSensor && warningPhase) ? 32 : 0)
+          | (ipScreenActive ? 64 : 0) | ((ipScreenActive && espIpIsAp) ? 128 : 0);
   return c;
 }
 
