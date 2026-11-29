@@ -3,7 +3,7 @@
 Wafer maker controller made of two boards: an ESP32-C3 with a web interface and an
 Arduino Nano that handles the inputs, the relay and the OLED. The original
 Nano-only firmware in [`Software/`](../Software/) is unchanged and independent of
-this project. Current firmware version: **0.2.0** (`include/firmware_version.h`).
+this project. Current firmware version: **0.3.0** (`include/firmware_version.h`).
 
 - [Screenshots](#screenshots)
 - [Responsibilities and safety behavior](#responsibilities-and-safety-behavior)
@@ -75,8 +75,34 @@ The Nano switches the heater off immediately:
 The buzzer beeps for 1 second the first time the setpoint is reached during a run
 (it rearms after STOP) and again when the bake time expires.
 
-LEDs: red while the relay is on, green while running with the relay off, blue when
-idle, on a sensor fault or without the ESP32 link.
+The Nano's RGB LED (red D13, green D9, blue D8) shows the machine state. The RGB
+LED of the ESP32-C3 SuperMini Plus uses the same colours. The first matching row
+applies, so a fault always shows and a run is not hidden by Wi-Fi trouble (after
+15 s without Wi-Fi the ESP32 keeps its setup network on until the next restart):
+
+| State | Colour |
+|---|---|
+| Fault: sensor, no link between the boards; on the ESP32 also an overtemperature stop | red, blinking every 250 ms |
+| Run: overtime, the wafer is done | green, blinking every 500 ms |
+| Run: baking (countdown) | yellow |
+| Run: ready, setpoint reached | green |
+| Run: heating up | red |
+| No run, the ESP32 on its setup network | purple, blinking every 500 ms |
+| No run, the ESP32 connecting to Wi-Fi | blue, blinking every 250 ms |
+| No run | blue (dim on the ESP32) |
+
+- The heater relay itself shows as the flame icon on the OLED.
+- After power-on the Nano's LED blinks blue for up to 3 s while the OLED shows
+  `Connecting...`; the ESP32's LED blinks red until the Nano answers (up to 1.5 s).
+- On the Nano, "ready" starts with the setpoint beep and lasts until STOP; on the
+  ESP32 it also ends when the setpoint is raised with the encoder above the plate
+  temperature.
+- Yellow is red plus dimmed green. If it looks orange or green, adjust
+  `led_yellow_green` in `src/Arduino/config.h`.
+
+The plain ESP32-C3 SuperMini has a blue LED instead, which shows Wi-Fi: steady
+while connected, blinking every 250 ms while connecting and every 500 ms on the
+setup network. See [Build and upload](#build-and-upload) for choosing the board.
 
 ### Bake timer
 
@@ -221,15 +247,28 @@ Run PlatformIO from this folder. Replace `COMx` with the port of the board.
 
 ```
 pio run -e esp32c3 -t upload --upload-port COMx
+pio run -e esp32c3_plus -t upload --upload-port COMx
 pio run -e nano -t upload --upload-port COMx
 pio run -e nano_oldbootloader -t upload --upload-port COMx
 ```
+
+Pick the ESP32 environment for the board you have:
+
+| Board | Environment | Board LED |
+|---|---|---|
+| ESP32-C3 SuperMini (black, chip antenna) | `esp32c3`, over the air `esp32c3_ota` | blue LED, Wi-Fi state |
+| ESP32-C3 SuperMini Plus (red, U.FL connector) | `esp32c3_plus`, over the air `esp32c3_plus_ota` | RGB LED, machine state |
+
+The rest of the firmware is the same. A build for the other board runs too; only
+its LED is wrong. On the Plus a blue LED shares GPIO8 with the RGB LED and stays
+off.
 
 The ESP32 firmware is split into modules in `src/ESP32/` (overview at the top of
 `main.cpp`); the Nano firmware is `src/Arduino/main.cpp`.
 
 Use `nano_oldbootloader` for Nano clones with the old 57600-baud bootloader.
-`pio run` builds the default targets (`esp32c3` and `nano`) without uploading.
+`pio run` builds the default targets (`esp32c3` and `nano`) without uploading;
+`pio run -e esp32c3_plus` builds the SuperMini Plus firmware.
 Flash both boards when the UART protocol changes. Nano memory is limited: check
 the flash usage printed by the build.
 
@@ -238,9 +277,10 @@ a watchdog reset afterwards (esptool 4.9.0 is pinned for this).
 
 **Over the air** (ESP32 only), either:
 
-- upload `.pio/build/esp32c3/firmware.bin` on the Settings page, or
+- upload `.pio/build/esp32c3/firmware.bin` (SuperMini) or
+  `.pio/build/esp32c3_plus/firmware.bin` (SuperMini Plus) on the Settings page, or
 - set the environment variables `ESP32_OTA_HOST` and `ESP32_OTA_PASSWORD` and run
-  `pio run -e esp32c3_ota -t upload`.
+  `pio run -e esp32c3_ota -t upload` (or `-e esp32c3_plus_ota`).
 
 ArduinoOTA runs only while the ESP32 is connected to a Wi-Fi network. The
 partition table has two OTA application slots.
@@ -263,7 +303,9 @@ installation so the ESP32 can import its EEPROM settings.
 | `WAFFLE_DEBUG_TIMING` | 0 (see logging) |
 | `WAFFLE_NANO_LOG` | 1 (Nano status messages on USB; see logging) |
 | `WAFFLE_LID_SENSOR_INVERTED` | 0 (HIGH on the Nano's pin 6 = lid closed). Set to 1 if the lid shows as open while it is closed |
-| `WAFFLE_WIFI_LED_ACTIVE_HIGH` | 1 (HIGH switches the blue Wi-Fi LED on GPIO8 on). Set to 0 for an active-low LED, as on the original ESP32-C3 Super Mini |
+| `WAFFLE_WIFI_LED_ACTIVE_HIGH` | 0 (LOW switches the blue Wi-Fi LED on GPIO8 on, as on the ESP32-C3 SuperMini; environment `esp32c3` only). Set to 1 for an active-high LED |
+| `WAFFLE_RGB_LED_BRIGHTNESS` | 10 (percent; the RGB LED of the SuperMini Plus, environment `esp32c3_plus`) |
+| `WAFFLE_BOARD_SUPERMINI_PLUS` | set by the PlatformIO environment, do not edit |
 
 - ESP32 NVS stores Wi-Fi credentials, set temperature and time, language, network
   and time settings, the login switch and the password, heater power, auto-off time and

@@ -6,6 +6,7 @@
 //   stats       history, activity log, statistics        web_json   status, history, events, metrics bodies
 //   settings    values stored in NVS                     auth       login sessions
 //   diag        CPU load and loop timing                 json_out   chunked response writer
+//   status_led  board LED: blue Wi-Fi LED or, on the SuperMini Plus, an RGB LED for the machine state
 #include <Arduino.h>
 #include "bake.h"
 #include "build_info.h"
@@ -15,11 +16,13 @@
 #include "net.h"
 #include "settings.h"
 #include "stats.h"
+#include "status_led.h"
 #include "web_api.h"
 
 void setup() {
   statsBegin(millis());
   Serial.begin(115200);
+  statusLedBegin();
   netBegin();
   Serial.println(F("[ESP] Oblatkovac controller boot; USB log at 115200 baud"));
   Serial.printf("[ESP] Firmware v%s %s %s\n", FIRMWARE_VERSION, kBuildDate, kBuildTime);
@@ -48,7 +51,7 @@ void loop() {
   pollNano();
   const uint32_t now = millis();
   nanoStatusTick(now);
-  netLedTick(now);
+  statusLedTick(now);
   settingsTick(now);
   updateBake();
   updateGuards();

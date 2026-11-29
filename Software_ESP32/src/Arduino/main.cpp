@@ -610,6 +610,67 @@ static DisplayContent currentDisplayContent() {
   return c;
 }
 
+// RGB LED (red D13, green D9, blue D8): the machine state, in the colours of the ESP32 SuperMini Plus.
+// The first matching row wins; the order follows the OLED screens:
+//   sensor fault                                      red, blinking every 250 ms
+//   first 3 s after power-on, no ESP32 command yet    blue, blinking every 250 ms (OLED: "Connecting...")
+//   no ESP32 link                                     red, blinking every 250 ms
+//   run: overtime, the wafer is done                  green, blinking every 500 ms
+//   run: baking (countdown)                           yellow
+//   run: setpoint reached (the buzzer has beeped)     green
+//   run: heating up                                   red
+//   no run, the ESP32 only on its setup network       purple, blinking every 500 ms
+//   no run, the ESP32 without an address              blue, blinking every 250 ms
+//   no run                                            blue
+// D13 and D8 have no PWM, so red and blue are either on or off. Green (D9) is turned down for yellow,
+// which otherwise looks green; see led_yellow_green in config.h.
+enum StatusLedColor : uint8_t { kLedOff, kLedRed, kLedGreen, kLedBlue, kLedYellow, kLedPurple };
+
+struct StatusLedInputs {
+  bool sensorFault, bootConnecting, linkUp, run, preheated, setupNetwork, noAddress;
+  uint8_t bakeMode;  // from STATE: 0 idle, 1 countdown, 2 overtime
+};
+
+static uint8_t statusLedColor(const StatusLedInputs &in, uint32_t now) {
+  uint8_t color;
+  uint16_t blinkMs = 0;
+  if (in.sensorFault) { color = kLedRed; blinkMs = 250; }
+  else if (in.bootConnecting) { color = kLedBlue; blinkMs = 250; }
+  else if (!in.linkUp) { color = kLedRed; blinkMs = 250; }
+  else if (in.run) {
+    if (in.bakeMode == 2) { color = kLedGreen; blinkMs = 500; }
+    else if (in.bakeMode == 1) color = kLedYellow;
+    else color = in.preheated ? kLedGreen : kLedRed;
+  }
+  else if (in.setupNetwork) { color = kLedPurple; blinkMs = 500; }
+  else if (in.noAddress) { color = kLedBlue; blinkMs = 250; }
+  else color = kLedBlue;
+  return (blinkMs && (now / blinkMs) % 2) ? (uint8_t)kLedOff : color;
+}
+
+// Writes the pins only when the colour changes.
+static void writeStatusLed(uint8_t color) {
+  static uint8_t shown = 0xFF;  // nothing written yet
+  if (color == shown) return;
+  shown = color;
+  digitalWrite(led_red_pin, (color == kLedRed || color == kLedYellow || color == kLedPurple) ? HIGH : LOW);
+  digitalWrite(led_blue_pin, (color == kLedBlue || color == kLedPurple) ? HIGH : LOW);
+  analogWrite(led_green_pin, color == kLedGreen ? 255 : (color == kLedYellow ? led_yellow_green : 0));
+}
+
+static void updateStatusLed(uint32_t now) {
+  StatusLedInputs in;
+  in.sensorFault = faultSensor;
+  in.bootConnecting = !linkUp && !haveCommandSeq && now < kConnectingScreenMs;
+  in.linkUp = linkUp;
+  in.run = runRequested;
+  in.preheated = targetReachedBeeped;
+  in.setupNetwork = espIpIsAp;
+  in.noAddress = espIp == 0;
+  in.bakeMode = displayMode;
+  writeStatusLed(statusLedColor(in, now));
+}
+
 void setup() {
 #if WAFFLE_NANO_LOG || WAFFLE_DEBUG || WAFFLE_DEBUG_TIMING
   Serial.begin(115200);
@@ -710,10 +771,8 @@ void loop() {
     else if (temperatureC >= targetC + hysteresis) heaterOn=false;
     else if (temperatureC <= targetC - hysteresis) heaterOn=true;
     digitalWrite(relay_pin, heaterOn ? HIGH : LOW);
-    digitalWrite(led_red_pin, heaterOn ? HIGH : LOW);
-    digitalWrite(led_green_pin, runRequested && !heaterOn ? HIGH : LOW);
-    digitalWrite(led_blue_pin, (!linkUp || faultSensor) ? HIGH : (!runRequested ? HIGH : LOW));
   }
+  updateStatusLed(now);
   if (!linkLogInitialized || linkUp != lastLoggedLinkUp) {
     nanoLog.println(linkUp ? F("[Nano] ESP UART link online") : F("[Nano] ESP UART link offline; heater forced OFF"));
     lastLoggedLinkUp=linkUp; linkLogInitialized=true;

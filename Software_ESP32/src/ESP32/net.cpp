@@ -12,20 +12,12 @@ String setupApSsid;
 volatile uint32_t lastSyncEpoch = 0;
 
 static DNSServer dns;
-static bool arduinoOtaStarted = false, stationConnecting = false, stationWasConnected = false, wifiLedState = false;
-static uint32_t stationStartedMs = 0, lastWifiLedMs = 0;
+static bool arduinoOtaStarted = false, stationConnecting = false, stationWasConnected = false;
+static uint32_t stationStartedMs = 0;
 
 static void onTimeSync(struct timeval *tv) { lastSyncEpoch = (uint32_t)tv->tv_sec; }
 
-// Super Mini blue LED on GPIO8, active-low by default; see WAFFLE_WIFI_LED_ACTIVE_HIGH.
-static void setWifiLed(bool on) { digitalWrite(8, (on == (WAFFLE_WIFI_LED_ACTIVE_HIGH != 0)) ? HIGH : LOW); }
-
-void netBegin() {
-  pinMode(8, OUTPUT);
-  setWifiLed(false);
-  lastWifiLedMs = millis();
-  sntp_set_time_sync_notification_cb(onTimeSync);
-}
+void netBegin() { sntp_set_time_sync_notification_cb(onTimeSync); }
 
 void configureTime() {
   const char *rule = timezoneRule(timezoneName);
@@ -106,21 +98,4 @@ void netOtaTick() {
     Serial.println(F("[ESP] ArduinoOTA ready"));
   }
   if (arduinoOtaStarted) ArduinoOTA.handle();
-}
-
-// Steady on while connected; blinks every 250 ms while connecting and every 500 ms on the setup network.
-void netLedTick(uint32_t now) {
-  if (!apMode && WiFi.status() == WL_CONNECTED) {
-    if (!wifiLedState) {
-      wifiLedState = true;
-      setWifiLed(true);
-    }
-  } else {
-    const uint32_t blinkMs = apMode ? 500 : 250;
-    if (now - lastWifiLedMs >= blinkMs) {
-      lastWifiLedMs = now;
-      wifiLedState = !wifiLedState;
-      setWifiLed(wifiLedState);
-    }
-  }
 }
