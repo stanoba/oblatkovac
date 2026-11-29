@@ -36,8 +36,9 @@ def c_array(name, data):
 
 
 def read_bytes(*parts):
+    # Line endings normalised to LF, so the bundle (and its ETag) does not depend on how git checked the file out.
     with open(os.path.join(WEB, *parts), "rb") as f:
-        return f.read()
+        return f.read().replace(b"\r\n", b"\n")
 
 
 def build():
