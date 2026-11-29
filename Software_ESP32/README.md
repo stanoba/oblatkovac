@@ -22,28 +22,35 @@ enclosure in [`3D-models/`](../3D-models/).
 
 ## Screenshots
 
-All screenshots show made-up sample data. The web screenshots show the previous
-design and have not been retaken yet.
+All screenshots show made-up sample data (network `HomeWiFi`, IP `192.168.1.50`, 148 wafers).
 
 **Dashboard**
 
-<img src="img/dashboard.jpg" alt="Dashboard: header with quick bake settings, menu, SK/EN and theme switches; two rows of five status cards; temperature and baking history chart; system diagnostics and activity log" width="900">
+<img src="img/dashboard.jpg" alt="Dashboard: header with logo, menu, language and theme switches; main card with arc thermometer, bake timer and quick settings; six cards ending with energy; temperature chart; baking statistics; system diagnostics and activity log" width="900">
 
 **Dashboard, dark theme**
 
 <img src="img/dashboard-dark.jpg" alt="The same dashboard in the dark theme" width="900">
 
+**Mobile view** (light and dark theme)
+
+<img src="img/dashboard-mobile.jpg" alt="Dashboard on a phone screen, light theme" width="300"> <img src="img/dashboard-mobile-dark.jpg" alt="Dashboard on a phone screen, dark theme" width="300">
+
 **Settings**
 
-<img src="img/settings.jpg" alt="Settings page: system actions, firmware upload, network and device identity, time synchronization and timezone, login switch with admin password, Save Settings button" width="700">
+<img src="img/settings.jpg" alt="Settings page: network and identity, login with admin user name and password, time synchronization with last sync, firmware upload, heating and protection, system actions, Save Settings button" width="700">
+
+**Settings, dark theme**
+
+<img src="img/settings-dark.jpg" alt="Settings page in the dark theme" width="700">
 
 **Login** (shown only when login is enabled)
 
-<img src="img/login.jpg" alt="Login card with user name, password with show/hide button, Sign In button, language and theme switches" width="320">
+<img src="img/login.jpg" alt="Login card with logo, user name, password with show/hide button, Sign In button, language and theme switches" width="600">
 
 **Wi-Fi setup** (`/wifi`)
 
-<img src="img/wifi.jpg" alt="Wi-Fi setup page with the current network, a list of scanned networks and fields for network name and password" width="700">
+<img src="img/wifi.jpg" alt="Wi-Fi setup page with the list of scanned networks and fields for network name and password" width="700">
 
 **OLED screens** (simulated from the firmware's fonts and layout, not photos)
 
@@ -96,7 +103,7 @@ libraries. Dashboard, Settings, Wi-Fi setup and Login are views of one page,
 it into `include/web_bundle.h`; PlatformIO runs the script before each ESP32
 build. Edit `web/app.html`, never the generated header.
 
-The header has **Dashboard**, **Settings**, links to `/api/status` and `/metrics`,
+The header has the logo (SVG, also the favicon), **Dashboard**, **Settings**, links to `/api/status` and `/metrics`,
 the Nano link indicator, the language and theme switches and, with login on, the
 logout button.
 
@@ -107,12 +114,13 @@ logout button.
   it, i.e. 0-200 °C now), bake
   timer with lid state, and temperature/time steppers with **Save** and
   **Start/Stop**.
-- Six cards: wafers, estimate per hour, average bake, average lid-open time,
-  temperature overshoot/undershoot within the chart range (computed in the
-  browser, counted once the setpoint has been reached) and energy (estimate:
-  heater-on time x configured heater power since power-on).
+- Six cards, in this order: wafers, estimate per hour, average bake, average
+  lid-open time, temperature overshoot/undershoot within the chart range
+  (computed in the browser, counted once the setpoint has been reached) and, last,
+  energy consumption (estimate: heater-on time x configured heater power since
+  power-on).
 - Chart (15 min, 30 min, 1 h, 3 h): temperature and setpoint, lid, heating state.
-- Statistics: wafer-to-wafer cycle time (average/min/max; gaps over 5 minutes
+- Baking statistics (shown on every screen width, also on phones): wafer-to-wafer cycle time (average/min/max; gaps over 5 minutes
   are breaks), share of ready time within ±5 °C, wafers per 10 minutes.
 - System diagnostics and the activity log.
 - **Lost connection:** after about 4 seconds without an answer all values show
@@ -121,8 +129,8 @@ logout button.
 
 ### Settings
 
-Network and identity, login, time, firmware upload (click or drop a `.bin`),
-heating and protection, system actions. Time shows the last successful NTP
+Network and identity, login (switch, admin user name and password), time (with the last synchronization), firmware upload (click or drop a `.bin`),
+heating and protection, system actions. The time card shows the device time and the last successful NTP
 synchronization. One **Save Settings** button; the device
 restarts only if the network, login or password changed.
 
@@ -243,8 +251,8 @@ installation so the ESP32 can import its EEPROM settings.
 | `WAFFLE_BUZZER_BEEP_MS` | 1 000 ms |
 | `WAFFLE_DEBUG` | 0 (see logging) |
 | `WAFFLE_DEBUG_TIMING` | 0 (see logging) |
-| `WAFFLE_LID_SENSOR_INVERTED` | 0. Set to 1 if your lid sensor reads the opposite way (lid shown open while closed) |
-| `WAFFLE_WIFI_LED_ACTIVE_HIGH` | 0. Set to 1 if the blue Wi-Fi LED on GPIO8 of your ESP32-C3 Mini is active-high (LED logic reversed) |
+| `WAFFLE_LID_SENSOR_INVERTED` | 0 (HIGH on the Nano's pin 6 = lid closed). Set to 1 if the lid shows as open while it is closed |
+| `WAFFLE_WIFI_LED_ACTIVE_HIGH` | 1 (HIGH switches the blue Wi-Fi LED on GPIO8 on). Set to 0 for an active-low LED, as on the original ESP32-C3 Super Mini |
 
 - ESP32 NVS stores Wi-Fi credentials, set temperature and time, language, network
   and time settings, the login switch and the password, heater power, auto-off time and

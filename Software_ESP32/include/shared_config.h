@@ -22,4 +22,4 @@
 // Blue Wi-Fi LED on GPIO8 of the ESP32-C3 Mini / Super Mini:
 //   0 = active-low (LOW switches the LED on), as on the original board.
 //   1 = active-high (HIGH switches the LED on). Use it when the LED is on while Wi-Fi is down and off while connected.
-#define WAFFLE_WIFI_LED_ACTIVE_HIGH 1
+#define WAFFLE_WIFI_LED_ACTIVE_HIGH 0

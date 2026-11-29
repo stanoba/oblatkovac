@@ -12,19 +12,25 @@ Build with PlatformIO, see `platformio.ini` for board environments.
 
 ### ESP32 + Nano version with web interface
 
-[Software_ESP32](Software_ESP32/) is the newer two-board design: an ESP32-C3 serves a dashboard and settings page (English and Slovak, light and dark theme, optional login, firmware upload from the browser, Prometheus metrics), while the Arduino Nano handles the sensor, relay, encoder and OLED display.
+[Software_ESP32](Software_ESP32/) is the newer two-board design: an ESP32-C3 serves a dashboard with an arc thermometer and baking statistics, a settings page and Wi-Fi setup (English and Slovak, light and dark theme, responsive on phones, optional login, firmware upload from the browser, Prometheus metrics), while the Arduino Nano handles the sensor, relay, encoder and OLED display.
 
 Features, screenshots, build instructions, API and safety behavior are documented in [Software_ESP32/README.md](Software_ESP32/README.md).
 
 ## Screenshots
 
-<img src="Software_ESP32/img/dashboard.jpg" alt="Dashboard with status cards, temperature history chart and diagnostics" width="900">
+All screenshots show made-up sample data.
+
+<img src="Software_ESP32/img/dashboard.jpg" alt="Dashboard with arc thermometer, bake timer, status cards, temperature chart, baking statistics and diagnostics" width="900">
 
 <img src="Software_ESP32/img/dashboard-dark.jpg" alt="Dashboard in the dark theme" width="900">
 
+<img src="Software_ESP32/img/dashboard-mobile.jpg" alt="Dashboard on a phone, light theme" width="280"> <img src="Software_ESP32/img/dashboard-mobile-dark.jpg" alt="Dashboard on a phone, dark theme" width="280">
+
+<img src="Software_ESP32/img/settings.jpg" alt="Settings page with network, login, time, firmware upload, heating and system actions" width="600">
+
 <img src="Software_ESP32/img/wifi.jpg" alt="Wi-Fi setup page with scanned networks" width="600">
 
-<img src="Software_ESP32/img/settings.jpg" alt="Settings page with system actions, firmware upload, network and time settings" width="600">
+<img src="Software_ESP32/img/login.jpg" alt="Login page" width="600">
 
 ## Bundled libraries
 
@@ -39,6 +45,7 @@ See `Software/lib/README` for details about each bundled library.
 
 ## Development tips
 
+- Hardware logic switches in `Software_ESP32/include/shared_config.h`: `WAFFLE_LID_SENSOR_INVERTED` (reversed lid sensor) and `WAFFLE_WIFI_LED_ACTIVE_HIGH` (polarity of the blue Wi-Fi LED). Hold the encoder button for 3 s to show the ESP32 IP address on the OLED.
 - If you change pin assignments, update `Software/src/pins.h` and rebuild for your target.
 - Use PlatformIO's verbose build (`pio run -v`) to see full compiler/linker output when troubleshooting.
 - To add a board environment, edit `platformio.ini` and add matching pin defines in the sketch as needed.
