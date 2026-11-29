@@ -100,8 +100,15 @@ idle, on a sensor fault or without the ESP32 link.
 The ESP32 serves it itself, with no cloud or internet access and no external
 libraries. Dashboard, Settings, Wi-Fi setup and Login are views of one page,
 `web/app.html`, stored gzipped in flash (about 19 KB). `tools/build_web.py` packs
-it into `include/web_bundle.h`; PlatformIO runs the script before each ESP32
-build. Edit `web/app.html`, never the generated header.
+it, the translations (`web/lang/*.json`, gzipped) and the icon (`web/favicon.svg`)
+into `include/web_bundle.h`; PlatformIO runs the script before each ESP32
+build. Edit the files in `web/`, never the generated header.
+
+The browser keeps a copy of the page, the translations and the icon and asks
+again each time with their ETag; until the firmware changes, the ESP32 answers
+with a short `304 Not Modified`. The dashboard polls the status every second,
+without the Settings values once the form is filled (`/api/status?live=1`), and
+downloads the activity log again only when it has new entries.
 
 The header has the logo (SVG, also the favicon), **Dashboard**, **Settings**, links to `/api/status` and `/metrics`,
 the Nano link indicator, the language and theme switches and, with login on, the
@@ -144,8 +151,8 @@ with the current `shared_config.h`); this limit is not adjustable. Auto-off and
 this limit are logged and are in addition to the Nano's own protections, not a
 replacement.
 
-Translations are in `include/languages/`. The default language is English; the
-choice is stored on the ESP32.
+Translations are in `web/lang/`, one JSON file per language with the same keys.
+The default language is English; the choice is stored on the ESP32.
 
 ## Login and security
 
@@ -218,6 +225,9 @@ pio run -e nano -t upload --upload-port COMx
 pio run -e nano_oldbootloader -t upload --upload-port COMx
 ```
 
+The ESP32 firmware is split into modules in `src/ESP32/` (overview at the top of
+`main.cpp`); the Nano firmware is `src/Arduino/main.cpp`.
+
 Use `nano_oldbootloader` for Nano clones with the old 57600-baud bootloader.
 `pio run` builds the default targets (`esp32c3` and `nano`) without uploading.
 Flash both boards when the UART protocol changes. Nano memory is limited: check
@@ -251,6 +261,7 @@ installation so the ESP32 can import its EEPROM settings.
 | `WAFFLE_BUZZER_BEEP_MS` | 1 000 ms |
 | `WAFFLE_DEBUG` | 0 (see logging) |
 | `WAFFLE_DEBUG_TIMING` | 0 (see logging) |
+| `WAFFLE_NANO_LOG` | 1 (Nano status messages on USB; see logging) |
 | `WAFFLE_LID_SENSOR_INVERTED` | 0 (HIGH on the Nano's pin 6 = lid closed). Set to 1 if the lid shows as open while it is closed |
 | `WAFFLE_WIFI_LED_ACTIVE_HIGH` | 1 (HIGH switches the blue Wi-Fi LED on GPIO8 on). Set to 0 for an active-low LED, as on the original ESP32-C3 Super Mini |
 
@@ -276,7 +287,7 @@ POST bodies are `application/x-www-form-urlencoded`, except the firmware upload.
 | `GET /wifi` | Wi-Fi setup page | login; open in setup mode |
 | `POST /savewifi` (`ssid`, `pass`) | Save Wi-Fi and restart | login; open in setup mode |
 | `GET /api/wifi-scan` (`start=1`) | Scan for networks | login; open in setup mode |
-| `GET /api/status`, `/api/history`, `/api/events` | Dashboard data | login |
+| `GET /api/status` (`live=1`: without the Settings values), `/api/history` (`from`), `/api/events` | Dashboard data | login |
 | `POST /api/control` (`cmd=RUN` or `STOP`) | Start or stop; GET returns 405 | login |
 | `POST /api/settings` (`target`, `duration`) | Bake settings | login |
 | `POST /api/save-settings` | All Settings page values | login |
@@ -290,6 +301,13 @@ POST bodies are `application/x-www-form-urlencoded`, except the firmware upload.
 | `GET /api/translations?lang=sk` | UI strings | public |
 | `GET /metrics` | Prometheus text format 0.0.4, no credentials | public |
 | `GET /favicon.svg`, `/favicon.ico` | Icon | public |
+
+Status, history, events and metrics are sent in chunks from a small buffer, so a
+long answer never needs one large block of RAM. Besides the dashboard values,
+`/api/status` reports `evRev` (grows with every new activity or heater event),
+`maxLoopMs` (the longest main-loop pass since boot) and `slowLoops` (passes of
+1 s or more). `/metrics` has the last two as `esp32_loop_max_ms` and
+`esp32_loop_slow_total`.
 
 ## UART protocol
 
@@ -354,12 +372,17 @@ In `include/shared_config.h`:
 
 Set both back to 0 and reflash after debugging.
 
+`WAFFLE_NANO_LOG 0` leaves the Nano's status messages out of its firmware. That
+frees about 3 KB of its flash and 280 bytes of RAM, but the Nano then prints
+nothing on USB.
+
 | Symptom | Check |
 |---|---|
 | `ESP32 OFFLINE` on the OLED or Nano shown offline on the web | Wiring and level shifter, common ground, both boards flashed |
 | `TEMP SENSOR DISCONNECTED` | Thermistor and its connector |
 | Countdown does not start | The set temperature must be reached and the lid closed during a run |
 | Web page not found by name | Hold the encoder button for 3 s to read the IP address |
+| A run stops by itself and the Nano shows offline for a moment | `maxLoopMs` and `slowLoops` in `/api/status`: after 2 s without a message the Nano drops the link, so a main-loop pass close to that means the ESP32 was busy too long |
 | Forgotten password | Erasing the ESP32 flash removes all stored settings (`pio run -e esp32c3 -t erase`), then upload again |
 
 ## License

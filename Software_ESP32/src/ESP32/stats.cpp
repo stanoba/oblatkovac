@@ -1,0 +1,109 @@
+#include "stats.h"
+
+#include <time.h>
+#include "bake.h"
+#include "nano_link.h"
+#include "settings.h"
+
+Ring<Sample, 1080> history;
+Ring<Activity, 100> activities;
+Ring<HeaterEvent, 200> heaterEvents;
+uint32_t eventRevision = 0;
+
+uint32_t completed = 0, openingEvents = 0;
+uint64_t bakeDurationSum = 0, lidOpenDurationSum = 0;
+uint32_t bakeDurationN = 0, lidOpenDurationN = 0;
+uint64_t heaterOnMs = 0, readyMs = 0, stableMs = 0;
+uint32_t cycleN = 0, cycleSum = 0, cycleMin = 0, cycleMax = 0;
+
+static uint32_t bootMs = 0, lastSampleMs = 0, lastCycleDoneMs = 0;
+static const uint32_t kMaxCycleS = 300;  // a longer gap between two wafers is a break, not a cycle
+static Ring<uint32_t, 11> completedTimes;  // the last 11 bake ends give 10 intervals for the rate
+static Ring<uint32_t, 240> bakeLog;        // bake ends for the per-10-minute counts
+
+void statsBegin(uint32_t bootMillis) { bootMs = bootMillis; }
+void statsStartSampling(uint32_t now) { lastSampleMs = now; }
+uint32_t uptimeS() { return (millis() - bootMs) / 1000; }
+
+void addActivity(const char *type, int32_t value) {
+  Activity &a = activities.push();
+  a.sec = uptimeS();
+  const time_t now = time(nullptr);
+  a.epoch = now > 1600000000 ? (uint32_t)now : 0;
+  a.value = value;
+  strncpy(a.type, type, sizeof(a.type) - 1);
+  a.type[sizeof(a.type) - 1] = '\0';
+  eventRevision++;
+}
+
+void addHeaterEvent(uint32_t sec, uint8_t state, bool baseline) {
+  heaterEvents.push() = {sec, state, (uint8_t)(baseline ? 1 : 0)};
+  eventRevision++;
+}
+
+uint8_t currentIndicatorState() {
+  if (!runEnabled) return 0;
+  return heaterOn ? 1 : (initialPreheatDone ? 2 : 0);
+}
+
+static void addSample() {
+  Sample &s = history.push();
+  s.sec = uptimeS();
+  s.temp10 = isnan(tempC) ? -32768 : (int16_t)(tempC * 10);
+  s.set10 = (int16_t)(targetC * 10);
+  s.heater = currentIndicatorState();
+  s.lid = lidClosed ? 0 : 1;
+  s.run = runEnabled ? 1 : 0;
+}
+
+void statsSampleTick(uint32_t now) {
+  if (now - lastSampleMs >= 10000) {
+    lastSampleMs = now;
+    addSample();
+  }
+}
+
+void noteCycle(uint32_t nowS) {
+  bakeLog.push() = nowS;
+  const uint32_t ms = millis();
+  if (lastCycleDoneMs) {
+    const uint32_t c = (ms - lastCycleDoneMs) / 1000;
+    if (c <= kMaxCycleS) {
+      cycleSum += c;
+      if (!cycleN || c < cycleMin) cycleMin = c;
+      if (c > cycleMax) cycleMax = c;
+      cycleN++;
+    }
+  }
+  lastCycleDoneMs = ms;
+}
+
+void noteBakeTime(uint32_t nowS, uint32_t bakeS) {
+  completed++;
+  bakeDurationSum += bakeS;
+  bakeDurationN++;
+  completedTimes.push() = nowS;
+}
+
+float avgBake() { return bakeDurationN ? (float)bakeDurationSum / bakeDurationN : NAN; }
+float avgOpen() { return lidOpenDurationN ? (float)lidOpenDurationSum / lidOpenDurationN : NAN; }
+
+float ratePerHour() {
+  if (completedTimes.size() < 2) return NAN;
+  const uint8_t intervals = completedTimes.size() - 1;
+  uint64_t sum = 0;
+  for (uint8_t i = 0; i < intervals; i++) sum += (uint32_t)(completedTimes[i + 1] - completedTimes[i]);
+  const float mean = (float)sum / intervals;
+  return mean > 0 ? 3600.0f / mean : NAN;
+}
+
+float energyWh() { return (float)((double)heaterOnMs * coilW / 3600000.0); }
+
+void per10(uint16_t counts[6]) {
+  for (uint8_t i = 0; i < 6; i++) counts[i] = 0;
+  const uint32_t now = uptimeS();
+  for (uint16_t i = 0; i < bakeLog.size(); i++) {
+    const uint32_t age = now - bakeLog[i];
+    if (age < 3600) counts[5 - age / 600]++;
+  }
+}

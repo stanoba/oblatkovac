@@ -13,6 +13,11 @@
 #define WAFFLE_BUZZER_BEEP_MS 1000UL
 #define WAFFLE_DEBUG 0  // Set to 1 to print verbose UART frame diagnostics.
 #define WAFFLE_DEBUG_TIMING 0  // Set to 1 to log lid -> countdown -> display timing.
+// Nano status messages on USB serial ("[Nano] Heater relay ON" and so on). Set to 0 to leave them out:
+// that frees about 3 KB of the Nano's flash and 280 bytes of its RAM, but nothing is printed on its USB port any more.
+#ifndef WAFFLE_NANO_LOG
+#define WAFFLE_NANO_LOG 1
+#endif
 
 // Hardware logic switches. Defaults keep the original behaviour.
 // Lid (reed) sensor, read by the Nano on pin 6:
@@ -22,4 +27,4 @@
 // Blue Wi-Fi LED on GPIO8 of the ESP32-C3 Mini / Super Mini:
 //   0 = active-low (LOW switches the LED on), as on the original board.
 //   1 = active-high (HIGH switches the LED on). Use it when the LED is on while Wi-Fi is down and off while connected.
-#define WAFFLE_WIFI_LED_ACTIVE_HIGH 0
+#define WAFFLE_WIFI_LED_ACTIVE_HIGH 1

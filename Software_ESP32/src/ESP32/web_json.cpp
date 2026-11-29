@@ -1,0 +1,175 @@
+#include "web_json.h"
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <esp_system.h>
+#include <time.h>
+#include "bake.h"
+#include "diag.h"
+#include "json_out.h"
+#include "nano_link.h"
+#include "net.h"
+#include "settings.h"
+#include "stats.h"
+
+static const char *resetReasonName() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "Power-on";
+    case ESP_RST_EXT: return "External";
+    case ESP_RST_SW: return "Software";
+    case ESP_RST_PANIC: return "Panic";
+    case ESP_RST_INT_WDT: return "Interrupt watchdog";
+    case ESP_RST_TASK_WDT: return "Task watchdog";
+    case ESP_RST_WDT: return "Watchdog";
+    case ESP_RST_DEEPSLEEP: return "Deep sleep";
+    case ESP_RST_BROWNOUT: return "Brownout";
+    case ESP_RST_SDIO: return "SDIO";
+    default: return "Unknown";
+  }
+}
+
+void writeStatus(ChunkedOut &o, bool live) {
+  const bool wifiUp = WiFi.status() == WL_CONNECTED;
+  const String ip = (apMode ? WiFi.softAPIP() : WiFi.localIP()).toString();
+  struct tm tmNow;
+  const bool timeSynced = getLocalTime(&tmNow, 0);
+  const time_t epoch = timeSynced ? mktime(&tmNow) : 0;
+
+  o.raw("{\"temp\":").f1OrNull(tempC);
+  o.raw(",\"target\":").i32(targetC).raw(",\"duration\":").i32(durationS);
+  o.raw(",\"minTemp\":").i32(WAFFLE_MIN_TEMPERATURE_C).raw(",\"maxTemp\":").i32(WAFFLE_MAX_TEMPERATURE_C);
+  o.raw(",\"minTime\":").i32(WAFFLE_MIN_BAKE_TIME_S).raw(",\"maxTime\":").i32(WAFFLE_MAX_BAKE_TIME_S);
+  if (!live) {
+    o.raw(",\"auth\":").boolean(authEnabled).raw(",\"ntpEnabled\":").boolean(ntpEnabled);
+    o.raw(",\"ntpServer\":").str(ntpServerName);
+  }
+  o.raw(",\"timezone\":").str(timezoneName).raw(",\"timeFormat\":\"").raw(timeFormat.c_str()).ch('"');
+  o.raw(",\"timeSynced\":").boolean(timeSynced).raw(",\"epoch\":").u32((uint32_t)epoch);
+  if (!live) {
+    // With a static address the saved values are reported; otherwise the ones the network handed out.
+    const String subnet = staticIpEnabled ? subnetText : WiFi.subnetMask().toString();
+    const String gateway = staticIpEnabled ? gatewayText : WiFi.gatewayIP().toString();
+    const String dnsServer = staticIpEnabled ? dnsText : WiFi.dnsIP(0).toString();
+    o.raw(",\"staticIpEnabled\":").boolean(staticIpEnabled);
+    o.raw(",\"staticIp\":").str(staticIpText.length() ? staticIpText : ip);
+    o.raw(",\"subnet\":").str(staticIpEnabled ? subnetText : subnet);
+    o.raw(",\"gateway\":").str(staticIpEnabled ? gatewayText : gateway);
+    o.raw(",\"dns\":").str(staticIpEnabled ? dnsText : dnsServer);
+    o.raw(",\"currentSubnet\":\"").raw(subnet.c_str());
+    o.raw("\",\"currentGateway\":\"").raw(gateway.c_str());
+    o.raw("\",\"currentDns\":\"").raw(dnsServer.c_str()).ch('"');
+  }
+  o.raw(",\"encoderMode\":").raw(encoderEditState == 2 ? "\"time\"" : (encoderEditState == 1 ? "\"temperature\"" : "\"none\""));
+  if (!live) o.raw(",\"nanoAckSeq\":").u32(lastAckSeq).raw(",\"nanoAckOk\":").boolean(lastAckOk);
+  o.raw(",\"heater\":").boolean(heaterOn).raw(",\"lidClosed\":").boolean(lidClosed).raw(",\"nanoOnline\":").boolean(nanoUp);
+  o.raw(",\"fault\":").boolean(sensorFault).raw(",\"run\":").boolean(runEnabled).raw(",\"count\":").u32(completed);
+  o.raw(",\"remaining\":").u32(remainingS()).raw(",\"overtime\":").u32(overtimeS);
+  o.raw(",\"bakeAvg\":").f1OrNull(avgBake()).raw(",\"openAvg\":").f1OrNull(avgOpen()).raw(",\"rate\":").f1OrNull(ratePerHour());
+  o.raw(",\"uptime\":").u32(uptimeS()).raw(",\"wifiConnected\":").boolean(wifiUp);
+  o.raw(",\"wifiSsid\":").str(wifiUp ? WiFi.SSID() : String(""));
+  o.raw(",\"wifiRssi\":").i32(wifiUp ? WiFi.RSSI() : 0);
+  o.raw(",\"ip\":\"").raw(ip.c_str()).raw("\",\"hostname\":").str(deviceHostname);
+  const float chipT = temperatureRead();
+  o.raw(",\"bakeState\":").u32(bakeState).raw(",\"preheated\":").boolean(initialPreheatDone);
+  o.raw(",\"lidOpenS\":").u32(!lidClosed && lidOpenStartMs ? (millis() - lidOpenStartMs) / 1000 : 0);
+  o.raw(",\"safetyTrip\":").boolean(safetyTrip);
+  if (!live) o.raw(",\"coilW\":").i32(coilW).raw(",\"adminUser\":").str(adminUser);
+  o.raw(",\"lastSync\":").u32(lastSyncEpoch).raw(",\"safeTemp\":").i32(safeTempC);
+  if (!live) o.raw(",\"autoOffMin\":").i32(autoOffMin);
+  o.raw(",\"heaterOnS\":").u32((uint32_t)(heaterOnMs / 1000)).raw(",\"energyWh\":").f1(energyWh());
+  o.raw(",\"cycleAvg\":");
+  if (cycleN) o.f1((float)cycleSum / cycleN); else o.raw("null");
+  o.raw(",\"cycleMin\":");
+  if (cycleN) o.u32(cycleMin); else o.raw("null");
+  o.raw(",\"cycleMax\":");
+  if (cycleN) o.u32(cycleMax); else o.raw("null");
+  o.raw(",\"stability\":");
+  if (readyMs) o.f1((float)((double)stableMs * 100.0 / readyMs)); else o.raw("null");
+  uint16_t counts[6];
+  per10(counts);
+  o.raw(",\"per10\":[");
+  for (uint8_t i = 0; i < 6; i++) {
+    if (i) o.ch(',');
+    o.u32(counts[i]);
+  }
+  o.ch(']');
+  o.raw(",\"freeHeap\":").u32(ESP.getFreeHeap());
+  if (!live) o.raw(",\"minFreeHeap\":").u32(ESP.getMinFreeHeap());
+  o.raw(",\"maxAllocHeap\":").u32(ESP.getMaxAllocHeap()).raw(",\"cpuMhz\":").u32(ESP.getCpuFreqMHz());
+  o.raw(",\"cpuLoad\":").f1(cpuLoad);
+  if (!live) o.raw(",\"flashSize\":").u32(ESP.getFlashChipSize()).raw(",\"sketchFree\":").u32(ESP.getFreeSketchSpace());
+  o.raw(",\"chip\":\"").raw(ESP.getChipModel()).ch('"');
+  if (!live) o.raw(",\"chipRevision\":").u32(ESP.getChipRevision());
+  o.raw(",\"chipTemp\":").f1OrNull(chipT).raw(",\"resetReason\":\"").raw(resetReasonName()).ch('"');
+  o.raw(",\"evRev\":").u32(eventRevision).raw(",\"maxLoopMs\":").u32(maxLoopMs).raw(",\"slowLoops\":").u32(slowLoops);
+  o.ch('}');
+}
+
+void writeHistory(ChunkedOut &o, uint32_t from) {
+  o.raw("{\"samples\":[");
+  bool first = true;
+  for (uint16_t i = 0; i < history.size(); i++) {
+    const Sample &s = history[i];
+    if (from && s.sec <= from) continue;
+    if (!first) o.ch(',');
+    first = false;
+    o.ch('[').u32(s.sec).ch(',');
+    if (s.temp10 == -32768) o.raw("null"); else o.f1(s.temp10 / 10.0f);
+    o.ch(',').f1(s.set10 / 10.0f).ch(',').u32(s.heater).ch(',').u32(s.lid).ch(']');
+  }
+  o.raw("]}");
+}
+
+void writeEvents(ChunkedOut &o) {
+  o.raw("{\"activities\":[");
+  for (uint16_t i = 0; i < activities.size(); i++) {
+    const Activity &a = activities[i];
+    if (i) o.ch(',');
+    o.raw("{\"sec\":").u32(a.sec).raw(",\"epoch\":").u32(a.epoch).raw(",\"type\":\"").raw(a.type);
+    o.raw("\",\"value\":").i32(a.value).ch('}');
+  }
+  o.raw("],\"heater\":[");
+  for (uint16_t i = 0; i < heaterEvents.size(); i++) {
+    const HeaterEvent &e = heaterEvents[i];
+    if (i) o.ch(',');
+    o.ch('[').u32(e.sec).ch(',').u32(e.state).ch(',').u32(e.baseline).ch(']');
+  }
+  o.raw("]}");
+}
+
+// One metric: "# HELP", "# TYPE" and the sample line up to the value, which the caller writes.
+static ChunkedOut &metric(ChunkedOut &o, const char *name, const char *type, const char *help) {
+  return o.raw("# HELP ").raw(name).ch(' ').raw(help).raw("\n# TYPE ").raw(name).ch(' ').raw(type).ch('\n').raw(name).ch(' ');
+}
+
+void writeMetrics(ChunkedOut &o) {
+  const bool wifiUp = WiFi.status() == WL_CONNECTED;
+  metric(o, "esp32_uptime_seconds", "counter", "Uptime since boot").u32(uptimeS()).ch('\n');
+  metric(o, "esp32_heap_free_bytes", "gauge", "Free heap bytes").u32(ESP.getFreeHeap()).ch('\n');
+  metric(o, "esp32_heap_total_bytes", "gauge", "Total heap bytes").u32(ESP.getHeapSize()).ch('\n');
+  metric(o, "esp32_heap_min_free_bytes", "gauge", "Minimum free heap since boot").u32(ESP.getMinFreeHeap()).ch('\n');
+  metric(o, "esp32_heap_max_alloc_bytes", "gauge", "Largest heap block").u32(ESP.getMaxAllocHeap()).ch('\n');
+  metric(o, "esp32_cpu_frequency_mhz", "gauge", "CPU frequency").u32(ESP.getCpuFreqMHz()).ch('\n');
+  metric(o, "esp32_reset_reason", "gauge", "Reset reason enum value").u32((uint8_t)esp_reset_reason()).ch('\n');
+  metric(o, "esp32_flash_size_bytes", "gauge", "Flash size").u32(ESP.getFlashChipSize()).ch('\n');
+  metric(o, "esp32_sketch_size_bytes", "gauge", "Firmware image size").u32(ESP.getSketchSize()).ch('\n');
+  metric(o, "esp32_sketch_free_bytes", "gauge", "OTA partition free size").u32(ESP.getFreeSketchSpace()).ch('\n');
+  metric(o, "esp32_wifi_connected", "gauge", "WiFi station connected").u32(wifiUp ? 1 : 0).ch('\n');
+  metric(o, "esp32_wifi_rssi_dbm", "gauge", "WiFi RSSI").i32(wifiUp ? WiFi.RSSI() : 0).ch('\n');
+  metric(o, "oblatkovac_temperature_celsius", "gauge", "Actual temperature").f1(isnan(tempC) ? 0 : tempC).ch('\n');
+  metric(o, "oblatkovac_target_temperature_celsius", "gauge", "Set temperature").i32(targetC).ch('\n');
+  metric(o, "oblatkovac_heater_on", "gauge", "Heater state").u32(heaterOn ? 1 : 0).ch('\n');
+  metric(o, "oblatkovac_lid_open", "gauge", "Lid open state").u32(lidClosed ? 0 : 1).ch('\n');
+  metric(o, "oblatkovac_nano_link_up", "gauge", "Nano UART link state").u32(nanoUp ? 1 : 0).ch('\n');
+  metric(o, "oblatkovac_completed_bakes_total", "counter", "Completed bakes since boot").u32(completed).ch('\n');
+  metric(o, "oblatkovac_open_events_total", "counter", "Lid opening events since boot").u32(openingEvents).ch('\n');
+  metric(o, "oblatkovac_average_bake_duration_seconds", "gauge", "Average completed bake duration incl overtime")
+      .f1(isnan(avgBake()) ? 0 : avgBake()).ch('\n');
+  metric(o, "oblatkovac_average_lid_open_seconds", "gauge", "Average lid-open interval").f1(isnan(avgOpen()) ? 0 : avgOpen()).ch('\n');
+  metric(o, "oblatkovac_wafers_per_hour", "gauge", "Estimated production rate").f1(isnan(ratePerHour()) ? 0 : ratePerHour()).ch('\n');
+  metric(o, "oblatkovac_heater_on_seconds_total", "counter", "Heater on time since boot").u32((uint32_t)(heaterOnMs / 1000)).ch('\n');
+  metric(o, "oblatkovac_energy_estimated_wh_total", "counter", "Estimated heater energy since boot").f1(energyWh()).ch('\n');
+  metric(o, "oblatkovac_heater_power_watts", "gauge", "Configured heater power").i32(coilW).ch('\n');
+  metric(o, "esp32_loop_max_ms", "gauge", "Longest main loop pass since boot").u32(maxLoopMs).ch('\n');
+  metric(o, "esp32_loop_slow_total", "counter", "Main loop passes of 1 s or more since boot").u32(slowLoops).ch('\n');
+}

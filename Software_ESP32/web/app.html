@@ -360,7 +360,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
 const $=id=>document.getElementById(id),$$=s=>document.querySelectorAll(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let words={},lang='sk',theme='auto',view='',ver={},st=null,lost=false,fails=0,lastOk=Date.now(),busy=false,uploading=false,
-samples=[],log=[],heat=[],lastPoint=0,range=900,histAt=0,evAt=0,seenUp=0,dirty=false,draft={},loaded=false,fetchError='';
+samples=[],log=[],heat=[],lastPoint=0,range=900,histAt=0,evAt=0,evRev=-1,seenUp=0,dirty=false,draft={},loaded=false,fetchError='';
 const tr=k=>words[k]||k;
 const fill=(k,v)=>tr(k).replace('{value}',v);
 const num=v=>v!=null&&Number.isFinite(Number(v));
@@ -383,7 +383,7 @@ function applyTheme(){document.documentElement.dataset.theme=theme==='dark'||(th
 $('themeBtn').onclick=()=>{theme={light:'dark',dark:'auto',auto:'light'}[theme]||'light';try{localStorage.setItem('waffleTheme',theme)}catch(e){}applyTheme()};
 if(darkQuery.addEventListener)darkQuery.addEventListener('change',applyTheme);
 function translate(){document.documentElement.lang=lang;$$('[data-i18n]').forEach(e=>{if(words[e.dataset.i18n]!=null)e.textContent=words[e.dataset.i18n]});$$('[data-title]').forEach(e=>{e.title=tr(e.dataset.title);e.setAttribute('aria-label',e.title)});$$('[data-eye]').forEach(labelEye);$('langBtn').textContent=lang.toUpperCase();$('password').placeholder=tr('passwordKeep');$('ssid').placeholder=tr('ssidPlaceholder');applyTheme();render();renderLog();draw()}
-async function loadWords(){const r=await fetch('/api/translations?lang='+lang,{cache:'no-store'});words=await r.json();translate()}
+async function loadWords(){const r=await fetch('/api/translations?lang='+lang,{cache:'no-cache'});words=await r.json();translate()}
 async function initLanguage(){try{const d=await(await fetch('/api/language',{cache:'no-store'})).json();lang=d.language==='sk'?'sk':'en';await loadWords()}catch(e){}}
 $('langBtn').onclick=async()=>{const next=lang==='sk'?'en':'sk';try{const r=await fetch('/api/language',{method:'POST',body:new URLSearchParams({language:next})});if(!r.ok)throw 0;lang=next;await loadWords()}catch(e){toast(tr('connectionError'),true)}};
 
@@ -594,15 +594,16 @@ $('loginForm').onsubmit=async e=>{e.preventDefault();let key='';$('loginBtn').di
   key=r.status===429?'loginBlocked':r.status===401?'loginFailed':'connectionError'}catch(x){key='connectionError'}
  $('loginBtn').disabled=false;$('loginError').textContent=tr(key);$('loginError').classList.remove('hidden')};
 
-/* polling */
+/* polling. Once the Settings form is filled, the status comes without the settings (live=1); the activity log is
+   downloaded again only when the device reports new entries (evRev). */
 function setLost(){lost=true;render()}
 async function refresh(){if(busy||uploading||(view!=='dashboard'&&view!=='settings'))return;busy=true;
- try{const d=await get('/api/status');fetchError='';fails=0;lost=false;
+ try{const d=await get('/api/status'+(loaded?'?live=1':''));fetchError='';fails=0;lost=false;
   /* a smaller uptime means the device restarted, so the old history no longer fits */
-  if(d.uptime<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0}seenUp=d.uptime;st=d;populate(d);render();
+  if(d.uptime<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0;evRev=-1}seenUp=d.uptime;st=d;populate(d);render();
   const now=Date.now();
   if(!histAt||now-histAt>=10000){const h=await get('/api/history?from='+lastPoint);for(const s of h.samples){samples.push(s);lastPoint=Math.max(lastPoint,s[0])}samples=samples.filter(s=>s[0]>=lastPoint-10800);histAt=now;chartMeta();draw();render()}
-  if(!evAt||now-evAt>=5000){const ev=await get('/api/events');log=ev.activities||[];heat=ev.heater||[];evAt=now;renderLog();draw()}
+  if(!evAt||now-evAt>=5000){if(d.evRev==null||d.evRev!==evRev){const ev=await get('/api/events');log=ev.activities||[];heat=ev.heater||[];evRev=d.evRev}evAt=now;renderLog();draw()}
  }catch(e){fetchError=tr('connectionError');if(++fails>=2)setLost();else render()}
  busy=false}
 setInterval(()=>{if(!uploading&&!lost&&(view==='dashboard'||view==='settings')&&!document.hidden&&Date.now()-lastOk>4000)setLost()},500);

@@ -1,6 +1,4 @@
-#pragma once
-// Slovak translation. Add future languages as another header with these keys.
-static const char UI_LANGUAGE_SK[] PROGMEM = R"JSON({
+{
   "encoderModeTemp":"TEPLOTA","encoderModeTime":"ČAS",
   "offlineDevice":"Odpojené: zariadenie neodpovedá","offlineNano":"Nano je odpojené",
   "tempDeviation":"Odchýlka teploty","avgDeviation":"Priemerná odchýlka",
@@ -51,4 +49,4 @@ static const char UI_LANGUAGE_SK[] PROGMEM = R"JSON({
   "connectedNow":"Aktuálne pripojené","secured":"Zabezpečená","openNet":"Otvorená sieť bez hesla","evt_overtemp_stop":"Zastavené: prekročená max. teplota",
   "evt_auto_off":"Ohrev automaticky vypnutý","err_invalid_heater_settings":"Neplatné hodnoty ohrevu (príkon 50–5000 W, auto-vypnutie 0–240 min).",
   "err_invalid_username":"Neplatné meno správcu (3–32 znakov: písmená bez diakritiky, číslice, . _ -)."
-})JSON";
+}

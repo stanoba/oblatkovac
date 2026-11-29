@@ -1,6 +1,4 @@
-#pragma once
-// English is the default UI language. Keys are shared with the browser UI.
-static const char UI_LANGUAGE_EN[] PROGMEM = R"JSON({
+{
   "encoderModeTemp":"TEMPERATURE","encoderModeTime":"TIME",
   "offlineDevice":"Disconnected: the device is not responding","offlineNano":"Nano is disconnected",
   "tempDeviation":"Temperature deviation","avgDeviation":"Average deviation",
@@ -51,4 +49,4 @@ static const char UI_LANGUAGE_EN[] PROGMEM = R"JSON({
   "connectedNow":"Connected now","secured":"Secured","openNet":"Open network","evt_overtemp_stop":"Stopped: max. temperature exceeded",
   "evt_auto_off":"Heating switched off automatically","err_invalid_heater_settings":"Invalid heater values (power 50–5000 W, auto-off 0–240 min).",
   "err_invalid_username":"Invalid user name (3–32 characters: letters, digits, . _ -)."
-})JSON";
+}
