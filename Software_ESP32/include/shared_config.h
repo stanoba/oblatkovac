@@ -13,3 +13,13 @@
 #define WAFFLE_BUZZER_BEEP_MS 1000UL
 #define WAFFLE_DEBUG 0  // Set to 1 to print verbose UART frame diagnostics.
 #define WAFFLE_DEBUG_TIMING 0  // Set to 1 to log lid -> countdown -> display timing.
+
+// Hardware logic switches. Defaults keep the original behaviour.
+// Lid (reed) sensor, read by the Nano on pin 6:
+//   0 = HIGH means lid closed, LOW means open (original PCB).
+//   1 = inverted: LOW means lid closed, HIGH means open. Use it when the lid shows as open while it is closed.
+#define WAFFLE_LID_SENSOR_INVERTED 0
+// Blue Wi-Fi LED on GPIO8 of the ESP32-C3 Mini / Super Mini:
+//   0 = active-low (LOW switches the LED on), as on the original board.
+//   1 = active-high (HIGH switches the LED on). Use it when the LED is on while Wi-Fi is down and off while connected.
+#define WAFFLE_WIFI_LED_ACTIVE_HIGH 1

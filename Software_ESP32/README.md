@@ -22,7 +22,8 @@ enclosure in [`3D-models/`](../3D-models/).
 
 ## Screenshots
 
-All screenshots show made-up sample data.
+All screenshots show made-up sample data. The web screenshots show the previous
+design and have not been retaken yet.
 
 **Dashboard**
 
@@ -72,8 +73,9 @@ idle, on a sensor fault or without the ESP32 link.
 
 ### Bake timer
 
-- The countdown starts when the lid is closed **and** the set temperature has been
-  reached during the current run. The Nano reports a lid change immediately, so the
+- The countdown starts when the lid is closed after having been open with a
+  preheated plate (set temperature reached during the current run), i.e. after
+  pouring. Reaching the setpoint with the lid closed does not start it. The Nano reports a lid change immediately, so the
   running countdown appears on the display within roughly half a second.
 - The remaining time is shown rounded down to whole seconds: it drops as soon as
   the bake starts and reads `0` during the last second. The beep comes after the
@@ -88,55 +90,61 @@ idle, on a sensor fault or without the ESP32 link.
 
 ## Web interface
 
-The pages are served by the ESP32 itself and need no cloud or internet access.
-Every page has the same footer (firmware version, build time, page load time). The
-header has the **Dashboard** and **Settings** menu, the SK/EN language switch and
-the light/dark/automatic theme switch; it adapts to narrow phone screens.
+The ESP32 serves it itself, with no cloud or internet access and no external
+libraries. Dashboard, Settings, Wi-Fi setup and Login are views of one page,
+`web/app.html`, stored gzipped in flash (about 19 KB). `tools/build_web.py` packs
+it into `include/web_bundle.h`; PlatformIO runs the script before each ESP32
+build. Edit `web/app.html`, never the generated header.
+
+The header has **Dashboard**, **Settings**, links to `/api/status` and `/metrics`,
+the Nano link indicator, the language and theme switches and, with login on, the
+logout button.
 
 ### Dashboard
 
-- Quick settings in the header: temperature, bake time, **Save** and **Start/Stop**.
-- Two rows of five cards:
-  - temperature, set temperature, heater, lid, timer;
-  - temperature deviation, average bake time, average lid-open time, estimated
-    wafers per hour, wafers.
-- **Temperature deviation** shows the largest overshoot (▲) and undershoot (▼)
-  against the set temperature within the selected chart range. The browser
-  computes it from the history samples: only while a run is active and only after
-  the setpoint has been reached within that range; it starts again after STOP or a
-  setpoint change. Temperature drops while the lid is open are included. The
-  average deviation is in the tooltip. History has one sample every 10 seconds,
-  so very short peaks can be missed.
-- History chart (15 min, 30 min, 1 h, 2 h, 3 h): actual temperature with a filled
-  area, set temperature, heater/ready state and the lid (open/closed).
-- System diagnostics and a 100-entry activity log. The **Encoder** field shows `—`
-  (not editing), `TEMPERATURE` or `TIME`.
-- **Lost connection:** if the ESP32 does not answer (about 4 seconds), all cards
-  show `N/A`, a "Disconnected" notice appears and the quick controls are
-  disabled. If only the Nano is offline, the values coming from it show `N/A`;
-  the set temperature and statistics stay.
+- Main card: arc thermometer (±5 °C band around the setpoint; red zone from the
+  critical temperature, `WAFFLE_MAX_TEMPERATURE_C` + 10, scale ends 10 °C above
+  it, i.e. 0-200 °C now), bake
+  timer with lid state, and temperature/time steppers with **Save** and
+  **Start/Stop**.
+- Six cards: wafers, estimate per hour, average bake, average lid-open time,
+  temperature overshoot/undershoot within the chart range (computed in the
+  browser, counted once the setpoint has been reached) and energy (estimate:
+  heater-on time x configured heater power since power-on).
+- Chart (15 min, 30 min, 1 h, 3 h): temperature and setpoint, lid, heating state.
+- Statistics: wafer-to-wafer cycle time (average/min/max; gaps over 5 minutes
+  are breaks), share of ready time within ±5 °C, wafers per 10 minutes.
+- System diagnostics and the activity log.
+- **Lost connection:** after about 4 seconds without an answer all values show
+  `N/A`, a red notice appears and the controls are disabled. If only the Nano is
+  offline, the values coming from it show `N/A`.
 
 ### Settings
 
-- System actions: reconfigure Wi-Fi, restart, forget Wi-Fi, factory reset.
-- **Firmware update (OTA):** choose a `.bin` file and upload it from this page.
-- Network and device identity: hostname, DHCP or static IP.
-- Time: NTP on/off and server, timezone, 12/24-hour format, "sync now".
-- Web and API security: one **Require login (web UI and OTA)** checkbox and the
-  admin password.
-- One **Save Settings** button at the bottom saves everything. The device restarts
-  only if the network, login or password changed.
+Network and identity, login, time, firmware upload (click or drop a `.bin`),
+heating and protection, system actions. Time shows the last successful NTP
+synchronization. One **Save Settings** button; the device
+restarts only if the network, login or password changed.
 
-The language is switched in the header (there is no selector in Settings). The
-default is English; the choice is stored on the ESP32. Translations are in
-`include/languages/`, one header per language.
+| Heating setting | Default | Range |
+|---|---|---|
+| Heater power | 800 W | 50-5000 W |
+| Auto-off without lid movement | 30 min | 0-240 min, 0 = off |
+
+The ESP32 also stops the run above `WAFFLE_MAX_TEMPERATURE_C` + 10 °C (190 °C
+with the current `shared_config.h`); this limit is not adjustable. Auto-off and
+this limit are logged and are in addition to the Nano's own protections, not a
+replacement.
+
+Translations are in `include/languages/`. The default language is English; the
+choice is stored on the ESP32.
 
 ## Login and security
 
 Login is **disabled by default**. While it is disabled, anyone on the network can
 control the appliance **and upload firmware**.
 
-When enabled, the single password (user `admin`, at least 8 characters) protects
+When enabled, the single password (user name `admin` unless changed in Settings, password at least 8 characters) protects
 the web pages, the API, browser firmware upload and ArduinoOTA.
 
 - Browsers get an HTML login page. A session lasts up to 12 hours, ends when the
@@ -235,16 +243,19 @@ installation so the ESP32 can import its EEPROM settings.
 | `WAFFLE_BUZZER_BEEP_MS` | 1 000 ms |
 | `WAFFLE_DEBUG` | 0 (see logging) |
 | `WAFFLE_DEBUG_TIMING` | 0 (see logging) |
+| `WAFFLE_LID_SENSOR_INVERTED` | 0. Set to 1 if your lid sensor reads the opposite way (lid shown open while closed) |
+| `WAFFLE_WIFI_LED_ACTIVE_HIGH` | 0. Set to 1 if the blue Wi-Fi LED on GPIO8 of your ESP32-C3 Mini is active-high (LED logic reversed) |
 
 - ESP32 NVS stores Wi-Fi credentials, set temperature and time, language, network
-  and time settings, the login switch and the password.
+  and time settings, the login switch and the password, heater power, auto-off time and
+  the admin user name.
 - On first start without saved settings, the ESP32 imports temperature and time
   from the Nano's EEPROM; afterwards the ESP32 is authoritative.
 - Kept only in ESP32 RAM and lost on restart or OTA update: the completed-bake
   counter, 3 hours of temperature history (one sample every 10 s), heater events,
   the activity log, login sessions and the statistics (average bake duration
   including overtime, average lid-open time, wafers per hour from the last 10
-  intervals between bakes).
+  intervals between bakes), heater-on time, cycle times and temperature stability.
 
 ## HTTP API
 
@@ -266,7 +277,7 @@ POST bodies are `application/x-www-form-urlencoded`, except the firmware upload.
 | `POST /api/reconfigure-wifi`, `/api/restart`, `/api/wifi/forget`, `/api/factory-reset` | System actions | login |
 | `POST /update` (multipart field `firmware`) | Firmware upload; `GET` redirects to Settings | login |
 | `GET /login`, `POST /login` (`username`, `password`), `GET /logout` | Sessions | public |
-| `GET /api/version` | Version, build time, whether login is on | public |
+| `GET /api/version` | Version, build time, login on, setup mode; network name only in setup mode or when signed in | public |
 | `GET`/`POST /api/language` (`language=sk` or `en`) | UI language | public |
 | `GET /api/translations?lang=sk` | UI strings | public |
 | `GET /metrics` | Prometheus text format 0.0.4, no credentials | public |

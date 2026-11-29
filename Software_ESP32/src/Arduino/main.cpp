@@ -600,7 +600,7 @@ void loop() {
   }
 
   // The existing PCB uses LOW for the open/reset state and HIGH for closed.
-  bool rawClosed = digitalRead(reed_contact_pin) == HIGH;
+  bool rawClosed = (digitalRead(reed_contact_pin) == HIGH) != (WAFFLE_LID_SENSOR_INVERTED != 0); // see shared_config.h
   if (rawClosed != prevLidClosed && now-lidTransitionAt >= 50) {
     prevLidClosed=rawClosed; lidClosed=rawClosed; lidTransitionAt=now;
     if (!lidClosed) openStartedAt=now;

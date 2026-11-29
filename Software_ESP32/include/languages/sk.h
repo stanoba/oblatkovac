@@ -1,5 +1,4 @@
 #pragma once
-
 // Slovak translation. Add future languages as another header with these keys.
 static const char UI_LANGUAGE_SK[] PROGMEM = R"JSON({
   "encoderModeTemp":"TEPLOTA","encoderModeTime":"ČAS",
@@ -15,12 +14,12 @@ static const char UI_LANGUAGE_SK[] PROGMEM = R"JSON({
   "encoderTemperature":"Enkóder: teplota","encoderTime":"Enkóder: čas","authRequired":"Vyžadovať heslo pre UI","passwordPlaceholder":"Heslo UI/OTA","wifiPasswordPlaceholder":"Heslo Wi-Fi","saveSecurity":"Uložiť zabezpečenie",
   "ovenOpen":"Otvorené","ovenClosed":"Zatvorené","nanoOnline":"pripojené","nanoOffline":"odpojené","lidOpenedFor":"veko otvorené","noOpenings":"Zatiaľ bez otvorení","connectionError":"Chyba spojenia s ESP32","settingsSaved":"Nastavenia uložené",
   "commandAccepted":"Príkaz prijatý","securitySaved":"Zabezpečenie uložené","scan":"Vyhľadať dostupné Wi-Fi","scanning":"Vyhľadávam siete v okolí…",
-  "chartEmpty":"Čakám na vzorky teploty…","legendActual":"Skutočná teplota","legendTarget":"Nastavená teplota","legendLid":"Veko: O otvorené / Z zatvorené","legendHeater":"Špirála zapnutá","ledIdle":"Kľud (modrá)","ledHeating":"Ohrev (červená)","ledReady":"Pripravené (zelená)","samples":"vzorky","window3h":"3-hodinové okno","updated":"Aktualizované","lidOpenShort":"Veko otvorené","lidClosedShort":"Veko zatvorené",
+  "chartEmpty":"Čakám na vzorky teploty…","legendActual":"Skutočná teplota","legendTarget":"Nastavená teplota","legendLid":"Veko (O = otvorené / Z = zatvorené)","legendHeater":"Špirála zapnutá","ledIdle":"Kľud (modrá)","ledHeating":"Ohrev (červená)","ledReady":"Pripravené (zelená)","samples":"vzorky","window3h":"3-hodinové okno","updated":"Aktualizované","lidOpenShort":"Otvorené veko","lidClosedShort":"Veko zatvorené",
   "systemStatus":"Stav systému a diagnostika","systemActions":"Systémové akcie","reconfigureWifi":"Zmeniť Wi-Fi","firmwareUpdate":"Aktualizácia firmvéru (OTA)","restartDevice":"Reštartovať zariadenie","forgetWifi":"Zabudnúť Wi-Fi","factoryReset":"Obnoviť výrobné nastavenia",
   "networkIdentity":"Sieť a identita zariadenia","hostname":"Hostname","hostnameHint":"Používa sa na identifikáciu v lokálnej sieti po reštarte.","wifiNetwork":"Wi-Fi sieť","wifiSsid":"WiFi SSID","ipAddress":"IP address","wifiSignal":"WiFi signal","webSecurity":"Zabezpečenie webu a API","adminUsername":"Meno správcu","adminPassword":"Heslo správcu (UI a OTA)","deviceInfo":"Informácie o zariadení",
   "restarting":"Zariadenie sa reštartuje…","wifiSetupReady":"Nastavovací prístupový bod je pripravený:","confirmRestart":"Reštartovať zariadenie?","confirmForgetWifi":"Zabudnúť uloženú Wi-Fi sieť a reštartovať do režimu nastavenia?","confirmFactoryReset":"Obnovenie výrobných nastavení vymaže Wi-Fi, nastavenia, jazyk aj zabezpečenie. Pokračovať?",
   "on":"ZAP","off":"VYP","nanoLink":"Spojenie s Nano","uptime":"Uptime","encoderMode":"Enkodér","nanoAck":"Posledné potvrdenie Nano","freeRam":"Free RAM","cpuLoadTemp":"CPU Load / Temp","statusError":"Stav/Chyba","statusOk":"V poriadku","nanoDisconnectedErr":"Chyba spojenia s Nano","sensorFaultErr":"Chyba senzora","heatingActive":"Ohrev aktívny","minimumRam":"Minimum voľnej heap pamäte","cpuFrequency":"Frekvencia CPU","chip":"Chip","resetReason":"Reset reason","flash":"Flash pamäť","heapMaxBlock":"Najväčší voľný blok","otaPartitionFree":"Voľné miesto OTA","firmware":"Firmvér","ago":"dozadu",
-  "nanoStatus":"Stav Nano","activityLog":"Záznam aktivít","activity":"Činnosť","details":"Podrobnosti","network":"Wi-Fi a sieť","waffleMaker":"Oblátkovač","pageLoad":"Načítanie stránky","useStaticIp":"Použiť statickú IP adresu (namiesto DHCP)","staticIp":"Statická IP adresa","subnet":"Maska podsiete","gateway":"Predvolená brána","dns":"Primárny DNS server","dhcpHint":"Ak možnosť nie je zaškrtnutá, sieťové údaje pridelí router.",
+  "nanoStatus":"Stav Nano","activityLog":"Denník udalostí","activity":"Činnosť","details":"Podrobnosti","network":"Wi-Fi a sieť","waffleMaker":"Oblátkovač","pageLoad":"Načítanie stránky","useStaticIp":"Použiť statickú IP adresu (namiesto DHCP)","staticIp":"Statická IP adresa","subnet":"Maska","gateway":"Brána","dns":"Primárny DNS server","dhcpHint":"Vypnuté: adresu pridelí router (DHCP)",
   "timeSync":"Synchronizácia času a časové pásmo","deviceTime":"Aktuálny čas zariadenia","lastSync":"Posledná synchronizácia","syncInterval":"Interval: každú hodinu","syncNow":"Synchronizovať čas","enableNtp":"Povoliť NTP synchronizáciu času","ntpServer":"NTP server","timezone":"Mesto a časové pásmo","timeFormat":"Formát času","dstHint":"Letný čas sa upravuje automaticky podľa zvoleného pásma.","synced":"Synchronizované","notSynced":"Nesynchronizované",
   "saveSettings":"Uložiť nastavenia",
   "evt_lid_open":"Veko sa otvorilo","evt_lid_closed":"Veko sa zatvorilo","evt_heater_on":"Ohrev zapnutý","evt_heater_off":"Ohrev vypnutý","evt_run_started":"Spustený ohrev","evt_run_stopped":"Ohrev zastavený","evt_target_changed":"Zmenená cieľová teplota","evt_time_changed":"Zmenený čas pečenia","evt_temp_reached":"Dosiahnutá nastavená teplota","evt_timer_done":"Uplynul nastavený čas pečenia","evt_bake_complete":"Pečenie dokončené","evt_time_configured":"Uložené nastavenie času","evt_time_synced":"Čas synchronizovaný","evt_device_restart":"Reštart zariadenia","evt_network_changed":"Zmenené sieťové nastavenia","evt_security_changed":"Zmenené nastavenia zabezpečenia",
@@ -29,5 +28,27 @@ static const char UI_LANGUAGE_SK[] PROGMEM = R"JSON({
   "firstConnection":"Prvé pripojenie","connectWifi":"Pripojme ho k tvojej Wi-Fi.","wifiIntro":"Zadaj názov a heslo domácej siete. Po uložení sa ESP32 reštartuje a dashboard bude dostupný v tvojej lokálnej sieti.",
   "currentAp":"Práve pripojený bod","wifiSettings":"Pripojenie k sieti","savedLocally":"Údaje sa uložia lokálne do ESP32.","ssid":"Názov Wi-Fi siete (SSID)",
   "ssidPlaceholder":"napr. DomacaWiFi","password":"Heslo Wi-Fi","show":"Zobraziť","hide":"Skryť","saveConnect":"Uložiť a pripojiť","reconnectHint":"Po reštarte sa pripoj späť k svojej Wi-Fi. Ak pripojenie zlyhá, zariadenie znovu spustí tento nastavovací bod.",
-  "stepChoose":"Vyber sieť","stepPassword":"Zadaj heslo","stepSave":"Ulož","scanError":"Chyba pri skenovaní Wi-Fi.","savingWifi":"Uložené, reštartujem","wifiSetupFooter":"Oblátkovač · nastavenie ESP32-C3"
+  "stepChoose":"Vyber sieť","stepPassword":"Zadaj heslo","stepSave":"Ulož","scanError":"Chyba pri skenovaní Wi-Fi.","savingWifi":"Uložené, reštartujem","wifiSetupFooter":"Oblátkovač · nastavenie ESP32-C3",
+  "metrics":"Metriky","theme_light":"Svetlá téma","theme_dark":"Tmavá téma","theme_auto":"Téma podľa zariadenia",
+  "bakeTimer":"Časovač pečenia","targetTemp":"Cieľová teplota","bakeDuration":"Čas pečenia","saveChanges":"Uložiť zmeny *",
+  "commandFailed":"Príkaz zlyhal: skontroluj Nano a senzor.","hero_offline":"Odpojené","hero_idle":"Pohotovosť","hero_heating":"Predohrev platní",
+  "hero_ready":"Pripravené · nalej cesto","hero_baking":"Pečie sa oblátka","hero_done":"Hotovo! · vyber oblátku","hero_nano":"Chyba spojenia s Nano",
+  "hero_sensor":"Chyba senzora","hero_overtemp":"Prekročená max. teplota","heaterOn":"Ohrev ZAP","heaterHold":"Udržiava",
+  "heaterOff":"Ohrev VYP","lidOpenNow":"Veko otvorené","ofSeconds":"z {value} s","remainingToEnd":"Zostáva do konca",
+  "wafersDone":"Oblátka je upečená!","readyPour":"Nalej cesto a zatvor veko","readyClosed":"Otvor veko a nalej cesto","heatingTo":"Nahrievanie na {value} °C",
+  "idleHint":"Ohrev je vypnutý","bakedWafers":"Upečené oblátky","currentBatch":"aktuálna dávka","pcs":"ks",
+  "hourEstimate":"Odhad za hodinu","atCurrentPace":"pri aktuálnom tempe","avgBakeShort":"Priem. pečenie","setSeconds":"nastavené {value} s",
+  "avgSwap":"priemer výmeny","overUnder":"prekmit / pokles","chartTitle3":"Priebeh teploty, veka a ohrevu","targetShort":"Cieľ",
+  "stateIdle":"Pohotovosť","stateHeating":"Nahrievanie","stateReady":"Pripravené","bakeStats":"Štatistika pečenia",
+  "cycleTime":"Čas cyklu","cycleHint":"priemer od oblátky po oblátku","stability":"Stabilita teploty","stabilityHint":"času v pásme ±5 °C",
+  "per10":"Oblátky po 10 minútach","lastHour":"posledná hodina, vpravo teraz",
+  "energyBatch":"Spotreba","energyBatchSub":"odhad od zapnutia zariadenia",
+  "agoFmt":"pred {value}","securityTitle":"Zabezpečenie webu a OTA","passwordKeep":"Prázdne = ponechať doterajšie","currentVersion":"Aktuálna verzia",
+  "dropFile":"Kliknite alebo pretiahnite súbor .bin","otaMax":"Najviac 1,9 MB","heatTitle":"Ohrev a ochrana","coilPower":"Príkon špirály (W)",
+  "autoOff":"Auto-vypnutie (min)",
+  "autoOffHint":"bez pohybu veka, 0 = vypnuté","safetyNote":"ESP32 zastaví ohrev nad {value} °C (maximálna teplota + 10 °C). Nano si ponecháva vlastné ochrany.","savedNvs":"Zmeny sa uložia do pamäte ESP32.","connectedTo":"Pripojené k",
+  "wifiAvailable":"Dostupné Wi-Fi siete (2,4 GHz)","wifiPick":"Vyber sieť alebo zadaj názov ručne","back":"Späť","scanShort":"Hľadať siete",
+  "connectedNow":"Aktuálne pripojené","secured":"Zabezpečená","openNet":"Otvorená sieť bez hesla","evt_overtemp_stop":"Zastavené: prekročená max. teplota",
+  "evt_auto_off":"Ohrev automaticky vypnutý","err_invalid_heater_settings":"Neplatné hodnoty ohrevu (príkon 50–5000 W, auto-vypnutie 0–240 min).",
+  "err_invalid_username":"Neplatné meno správcu (3–32 znakov: písmená bez diakritiky, číslice, . _ -)."
 })JSON";

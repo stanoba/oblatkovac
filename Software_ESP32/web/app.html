@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="sk" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">
+<title>Oblátkovač</title>
+<style>
+:root{color-scheme:light;--navy:#171c61;--page:#f1f5f9;--surface:#fff;--subtle:#f8fafc;--input:#f1f5f9;--track:#e2e8f0;--line:#e2e8f0;--line2:#cbd5e1;--text:#0f172a;--muted:#64748b;--faint:#94a3b8;--primary:#0e7490;--primary-soft:#ecfeff;--on-primary:#fff;--ready:#059669;--ready-soft:#ecfdf5;--bake:#d97706;--bake-soft:#fffbeb;--danger:#dc2626;--danger-soft:#fef2f2;--blue:#2563eb;--blue-soft:#eff6ff;--shadow:0 1px 2px #0f172a0d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+[data-theme=dark]{color-scheme:dark;--navy:#f8fafc;--page:#0b1120;--surface:#111827;--subtle:#1e293b;--input:#1e293b;--track:#1e293b;--line:#263244;--line2:#334155;--text:#f8fafc;--muted:#94a3b8;--faint:#64748b;--primary:#22d3ee;--primary-soft:#22d3ee1f;--on-primary:#0b1120;--ready:#10b981;--ready-soft:#10b98124;--bake:#f59e0b;--bake-soft:#f59e0b24;--danger:#ef4444;--danger-soft:#ef444426;--blue:#60a5fa;--blue-soft:#60a5fa24;--shadow:0 1px 3px #00000059}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;background:var(--page);color:var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit}
+.hidden{display:none!important}
+.shell{max-width:1280px;margin:0 auto;padding:16px 16px 32px}
+.topbar{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 16px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-bottom:14px;box-shadow:var(--shadow)}
+.brand{justify-self:start;display:flex;align-items:center;gap:9px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-weight:800;font-size:21.5px;letter-spacing:1.2px;text-transform:uppercase;text-decoration:none;color:var(--navy)}
+.logo{width:42px;height:42px;flex-shrink:0}
+.tabs{display:flex;gap:4px;background:var(--subtle);padding:4px;border-radius:999px;border:1px solid var(--line)}
+.tab{color:var(--muted);font-size:13px;font-weight:600;padding:6px 14px;border-radius:999px;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--primary);color:var(--on-primary)}
+svg.i{width:15px;height:15px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.right{grid-column:3;justify-self:end;display:flex;align-items:center;gap:7px}
+.conn{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:#047857;color:#fff;border:1px solid #047857;white-space:nowrap}
+.conn.bad{background:#dc2626;border-color:#dc2626}
+.conn.na{background:var(--input);color:var(--muted);border-color:var(--line2)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;flex-shrink:0}
+.chip{border:1px solid var(--line);background:var(--subtle);border-radius:999px;padding:5px 10px;min-width:34px;height:30px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.chip:hover{border-color:var(--line2)}
+.chip.logout{color:var(--danger)}
+.banner{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;border:1px solid var(--danger);border-radius:12px;background:var(--danger-soft);color:var(--danger);font-weight:700;font-size:13px;margin-bottom:14px}
+.stepper{display:flex;align-items:center;justify-content:space-between;background:var(--input);border:1px solid var(--line);border-radius:12px;padding:3px}
+.stepper button{width:36px;height:36px;border:1px solid var(--line);background:var(--surface);border-radius:9px;font-size:18px;font-weight:700;cursor:pointer;touch-action:manipulation;user-select:none}
+.stepper b{font-size:17px;font-weight:800}
+.stepper b small{font-size:12px;color:var(--muted);margin-left:2px}
+svg.i.b{width:17px;height:17px}
+.btn{border:1.5px solid var(--primary);background:var(--primary-soft);color:var(--primary);padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:hover:not(:disabled){filter:brightness(.95)}[data-theme=dark] .btn:hover:not(:disabled){filter:brightness(1.15)}
+.btn.small{padding:6px 12px;font-size:12px}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.dirty{background:var(--bake);border-color:var(--bake);color:#fff;box-shadow:0 0 0 3px var(--bake-soft)}
+.btn.stop{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.start{background:var(--ready);border-color:var(--ready);color:#fff}
+.btn.warn{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
+.btn.strong{box-shadow:0 3px 10px #0e749059}
+button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+.hero{border-radius:16px;padding:16px 20px;border:2px solid var(--line);background:var(--surface);display:grid;grid-template-columns:1.05fr 1.2fr 1.05fr;gap:20px;align-items:center;margin-bottom:14px;box-shadow:var(--shadow);--accent:var(--muted)}
+.hero.heating{--accent:var(--blue);border-color:var(--blue);background:linear-gradient(135deg,var(--surface) 55%,var(--blue-soft))}
+.hero.ready{--accent:var(--ready);border-color:var(--ready);background:linear-gradient(135deg,var(--surface) 55%,var(--ready-soft))}
+.hero.baking{--accent:var(--bake);border-color:var(--bake);background:linear-gradient(135deg,var(--surface) 55%,var(--bake-soft))}
+.hero.done{--accent:var(--ready);border-color:var(--ready);background:var(--ready-soft)}
+.hero.alarm{--accent:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+.pill.badge{text-transform:uppercase;letter-spacing:.04em;--tone:#475569}
+.heating .pill.badge{--tone:#2563eb}.ready .pill.badge,.done .pill.badge{--tone:#047857}.baking .pill.badge{--tone:#b45309}.alarm .pill.badge{--tone:#dc2626}
+.pill.ok,.pill.amber,.pill.heat,.pill.idle,.pill.badge{background:var(--tone);border-color:var(--tone);color:#fff}
+.pill.ok{--tone:#047857}.pill.amber{--tone:#b45309}.pill.heat{--tone:#dc2626}.pill.idle{--tone:#2563eb}
+.gauge{width:100%;max-width:245px;margin:2px auto -4px;display:block;overflow:visible}
+.gauge path{fill:none;stroke-width:15}
+.gauge text{text-anchor:middle;fill:var(--muted);font:600 11px var(--mono)}
+.timerzone{padding:0 20px;border-left:1px solid var(--line);border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;gap:10px;align-self:stretch}
+.label{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.timerrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.big{font-size:46px;font-weight:800;line-height:1;white-space:nowrap}
+.meta{text-align:right;font-size:14px;font-weight:600;color:var(--muted)}
+.progress{height:12px;background:var(--input);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+.progress i{display:block;height:100%;width:0;border-radius:999px;background:var(--accent);transition:width .3s}
+.heating .progress i{background:linear-gradient(90deg,#2563eb,#06b6d4,#10b981,#eab308,#f97316,#dc2626) left/var(--track-w,100%) 100% no-repeat}
+.controls{display:flex;flex-direction:column;justify-content:space-between;gap:12px;align-self:stretch}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two .label{margin-bottom:4px}
+.btnrow{display:flex;gap:8px}
+.btnrow .btn{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 14px;box-shadow:var(--shadow);min-width:0}
+.kpi b{display:block;font:700 34px/1.2 Consolas,'Cascadia Mono',ui-monospace,Menlo,'Courier New',monospace;letter-spacing:-.02em;color:var(--navy);margin-top:4px;white-space:nowrap}
+.unit{font-style:normal;font-size:17px;font-weight:600;color:var(--muted);margin-left:5px;letter-spacing:0}
+.kpi small{display:block;font-size:11px;color:var(--faint);margin-top:2px}
+.kpi b.dev{font-size:21px;line-height:41px;white-space:normal;letter-spacing:-.04em}
+.over{color:var(--danger)}.under{color:var(--blue);margin-left:6px}
+.na,.na *{color:var(--faint)!important}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow);margin-bottom:14px;min-width:0}
+.title{font-size:14px;font-weight:800}
+.sub,.hint{font-size:11px;color:var(--muted)}
+.head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ranges{display:inline-flex;background:var(--input);padding:3px;border-radius:8px;border:1px solid var(--line)}
+.ranges button{border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer}
+.ranges button.active{background:var(--primary);color:var(--on-primary)}
+.check{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.chartwrap{position:relative;height:265px;touch-action:pan-y}
+.chartwrap svg{width:100%;height:100%;display:block}
+.chartwrap text{fill:var(--faint);font:11px var(--mono)}
+.tip{position:absolute;top:6px;background:var(--surface);border:1px solid var(--line2);border-radius:10px;padding:6px 10px;font-size:12px;pointer-events:none;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);font-weight:600}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:3px;border-radius:2px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:12px}
+.stats .kpi{background:var(--subtle);box-shadow:none}
+.bars{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:6px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;color:var(--muted);height:100%}
+.bars i{display:block;width:100%;background:var(--primary);border-radius:4px 4px 0 0;min-height:2px}
+.bottom{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+.bottom .card{margin:0}
+.diag{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:12px}
+.kv span{color:var(--muted);white-space:nowrap}
+.kv b{font:700 12px var(--mono);text-align:right;word-break:break-word}
+.green{color:var(--ready)}.red{color:var(--danger)}
+.logcard{display:flex;flex-direction:column}.logbox{flex:1;position:relative;min-height:200px}
+.log{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.log div{flex-shrink:0;display:flex;gap:10px;padding:8px 10px;background:var(--subtle);border-radius:8px;border:1px solid var(--line);font-size:12px;align-items:center}
+.log time{font:11px var(--mono);color:var(--faint)}
+.log b{flex:1;font-weight:600}
+.log small{color:var(--muted);white-space:nowrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid2 .card{margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.body{display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;min-width:0}
+.field small{font-weight:400}
+.input{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--line2);background:var(--input);font-size:13px;font-weight:400;outline:none}
+.input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.pwd{position:relative;display:flex;align-items:center}
+.pwd .input{padding-right:40px}
+.eye{position:absolute;right:6px;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:5px;display:grid;place-items:center}
+.eye .slash{display:none}.eye.shown .slash{display:inline}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-size:12px;font-weight:700}
+.toggle small{display:block;font-weight:400}
+.toggle input{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:999px;background:var(--line2);position:relative;cursor:pointer;flex-shrink:0}
+.toggle input:after{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}
+.toggle input:checked{background:var(--primary)}
+.toggle input:checked:after{left:21px}
+.drop{border:2px dashed var(--line2);background:var(--subtle);border-radius:12px;padding:18px 14px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;display:block}
+.drop:hover,.drop.over2{border-color:var(--primary);color:var(--primary)}
+progress{width:100%;accent-color:var(--primary)}
+.savebar{margin-top:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.msg{font-size:12px;color:var(--ready);min-height:17px;font-weight:600}
+.msg.bad{color:var(--danger)}
+.wifigrid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}
+.nets{display:flex;flex-direction:column;gap:8px}
+.net{display:flex;align-items:center;gap:11px;padding:11px 14px;border:1px solid var(--line);background:var(--subtle);border-radius:12px;cursor:pointer;text-align:left;width:100%}
+.net:hover{border-color:var(--primary)}
+.net.sel{border-color:var(--primary);background:var(--primary-soft)}
+.net div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.net small{display:block;color:var(--muted);font-size:11px}
+.net .sig{color:var(--primary);width:22px;height:22px}
+.net .lock{color:var(--bake)}
+.net code{font:700 12px var(--mono);white-space:nowrap}
+.login{max-width:400px;margin:28px auto;border-top:4px solid var(--primary);display:flex;flex-direction:column;gap:14px;padding:28px 24px}
+.login .logo{width:64px;height:64px;margin:0 auto 6px;display:block}
+.login h2{color:var(--navy);text-transform:uppercase;letter-spacing:1.2px;font-weight:800}
+.center{text-align:center}
+footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24px}
+.toast{position:fixed;bottom:20px;right:20px;left:auto;max-width:calc(100% - 40px);background:#0f172a;color:#fff;padding:11px 16px;border-radius:12px;font-size:13px;font-weight:600;z-index:20;box-shadow:0 10px 25px #0004}
+.toast.bad{background:#b91c1c}
+@media(max-width:1024px){.hero{grid-template-columns:1fr 1fr}.timerzone{border-right:0;padding-right:0}.controls{grid-column:1/-1;padding-top:14px;border-top:1px solid var(--line)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stats .wide{grid-column:1/-1}.bottom{grid-template-columns:minmax(0,1fr)}.logbox{flex:none;min-height:0}.log{position:static;max-height:330px}}
+@media(max-width:860px){.grid2,.wifigrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.topbar{grid-template-columns:auto 1fr}.right{grid-column:2;grid-row:1}.tabs{grid-column:1/-1;grid-row:2;justify-content:space-between;gap:2px}.tab{flex:1;padding:6px;font-size:12px;gap:5px}}
+@media(max-width:640px){.shell{padding:10px 10px 24px}.topbar{padding:10px 12px}.hero{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}.timerzone{padding:14px 0;border-left:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.controls{padding-top:0;border-top:0}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.big{font-size:40px}.card{padding:14px}.diag{grid-template-columns:minmax(0,1fr)}.log div{flex-wrap:wrap}.log b{order:3;flex-basis:100%}}
+@media(max-width:430px){.brand{font-size:16px;gap:6px;letter-spacing:.5px}.logo{width:34px;height:34px}.right{gap:5px}.conn span:last-child{display:none}.tab svg{display:none}}
+@media(max-width:349px){.brand span{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#77b243"/><stop offset="1" stop-color="#00b3ba"/></linearGradient></defs><symbol id="logoMark" viewBox="0 -3 48 48"><g fill="none" stroke="url(#lg)" stroke-linecap="round"><circle cx="20" cy="24" r="17" stroke-width="3"/><path stroke-width="1.8" d="M11.5 15.5l17 17M15.9 11.9l16.2 16.2M7.9 19.9l16.2 16.2M28.5 15.5l-17 17M24.1 11.9L7.9 28.1M32.1 19.9L15.9 36.1"/><path stroke-width="2.8" d="M27 3.2A22 22 0 0 1 40.8 17M31.5-1A28 28 0 0 1 45 12.5"/></g></symbol></svg>
+<div class="shell">
+<header class="topbar">
+  <a class="brand" href="/" data-nav="dashboard"><svg class="logo"><use href="#logoMark"/></svg><span>Oblátkovač</span></a>
+  <nav class="tabs authed">
+    <a class="tab" href="/" data-nav="dashboard"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg><span data-i18n="dashboard">Prehľad</span></a>
+    <a class="tab" href="/settings" data-nav="settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span data-i18n="settings">Nastavenia</span></a>
+    <a class="tab" href="/api/status" target="_blank" rel="noopener noreferrer"><svg class="i" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg><span>API ↗</span></a>
+    <a class="tab" href="/metrics" target="_blank" rel="noopener noreferrer"><svg class="i" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span><span data-i18n="metrics">Metriky</span> ↗</span></a>
+  </nav>
+  <div class="right">
+    <span id="conn" class="conn na authed"><span class="dot"></span><span id="connText">Nano —</span></span>
+    <button id="langBtn" class="chip" title="SK / EN">SK</button>
+    <button id="themeBtn" class="chip">☀</button>
+    <a id="logoutBtn" class="chip logout hidden" href="/logout" data-title="logout"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></a>
+  </div>
+</header>
+
+<main id="view-dashboard" class="hidden">
+  <div id="banner" class="banner hidden" role="status"><span class="dot"></span><span id="bannerText"></span></div>
+  <section id="hero" class="hero">
+    <div>
+      <div class="row"><span class="pill badge"><span class="dot"></span><span id="badge">—</span></span>
+        <span id="heaterPill" class="pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.4 3.2-1.4 5.2-3.2 7.100C7.100 10.900 6 12.600 6 15a6 6 0 0 0 12 0c0-2.600-1.4-4.700-3.100-6.500-.4 1.500-1.300 2.500-2.4 2.800.5-2.400.3-5.8-.5-9.300z"/></svg><span id="heaterText">—</span></span></div>
+      <svg class="gauge" viewBox="0 0 230 148">
+        <path id="gTrack" stroke="var(--track)" stroke-linecap="round"/>
+        <path id="gBand" stroke="#05966957"/>
+        <path id="gDanger" stroke="#dc262661"/>
+        <path id="gArc" stroke="var(--accent)" stroke-linecap="round"/>
+        <line id="gTick" stroke="var(--text)" stroke-width="3.5" stroke-linecap="round"/>
+        <text id="gTarget"></text>
+        <text id="gTemp" x="115" y="98" style="font:800 35px -apple-system,'Segoe UI',sans-serif;fill:var(--text)">—</text>
+        <text x="115" y="117" style="font-size:13px">°C</text>
+        <text x="40" y="139">0</text><text id="gEnd" x="190" y="139"></text>
+      </svg>
+    </div>
+    <div class="timerzone">
+      <div class="row"><span class="label" data-i18n="bakeTimer">Časovač pečenia</span><span id="lidPill" class="pill">—</span></div>
+      <div class="timerrow"><div id="timer" class="big">—</div><div class="meta"><div id="timerOf"></div><div id="timerSub" class="sub" style="font-size:13px"></div></div></div>
+      <div class="progress"><i id="progress"></i></div>
+    </div>
+    <div class="controls">
+      <div class="two">
+        <div><div class="label" data-i18n="targetTemp">Cieľová teplota</div><div class="stepper"><button class="ctl" data-step="target" data-d="-1">−</button><b><span id="setTarget">—</span><small>°C</small></b><button class="ctl" data-step="target" data-d="1">+</button></div></div>
+        <div><div class="label" data-i18n="bakeDuration">Čas pečenia</div><div class="stepper"><button class="ctl" data-step="duration" data-d="-1">−</button><b><span id="setDuration">—</span><small>s</small></b><button class="ctl" data-step="duration" data-d="1">+</button></div></div>
+      </div>
+      <div class="btnrow"><button id="saveQuick" class="btn primary ctl">Uložiť</button><button id="runBtn" class="btn start ctl">▶</button></div>
+    </div>
+  </section>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label" data-i18n="bakedWafers">Upečené oblátky</div><b id="kCount">—</b><small data-i18n="currentBatch">aktuálna dávka</small></div>
+    <div class="kpi"><div class="label" data-i18n="hourEstimate">Odhad za hodinu</div><b id="kRate">—</b><small data-i18n="atCurrentPace">pri aktuálnom tempe</small></div>
+    <div class="kpi"><div class="label" data-i18n="avgBakeShort">Priem. pečenie</div><b id="kBake">—</b><small id="kBakeSub"></small></div>
+    <div class="kpi"><div class="label" data-i18n="lidOpenShort">Otvorené veko</div><b id="kOpen">—</b><small data-i18n="avgSwap">priemer výmeny</small></div>
+    <div id="kDevCard" class="kpi"><div class="label" data-i18n="tempDeviation">Odchýlka teploty</div><b id="kDev" class="dev">—</b><small data-i18n="overUnder">prekmit / pokles</small></div>
+    <div class="kpi"><div class="label" data-i18n="energyBatch">Spotreba</div><b id="eWh">—</b><small data-i18n="energyBatchSub">odhad od zapnutia zariadenia</small></div>
+  </div>
+
+  <section class="card">
+    <div class="head">
+      <div><div class="title" data-i18n="chartTitle3">Priebeh teploty, veka a ohrevu</div><div id="chartMeta" class="sub">—</div></div>
+      <div class="tools">
+        <div class="ranges"><button data-range="900" class="active">15m</button><button data-range="1800">30m</button><button data-range="3600">1h</button><button data-range="10800">3h</button></div>
+        <label class="check"><input id="showActual" type="checkbox" checked><span data-i18n="temperature">Teplota</span></label>
+        <label class="check"><input id="showTarget" type="checkbox" checked><span data-i18n="targetShort">Cieľ</span></label>
+      </div>
+    </div>
+    <div id="chartWrap" class="chartwrap"><svg id="chart"></svg><div id="tip" class="tip hidden"></div></div>
+    <div class="legend">
+      <span><i style="background:var(--primary)"></i><span data-i18n="legendActual">Skutočná teplota</span></span>
+      <span><i style="background:var(--ready)"></i><span data-i18n="legendTarget">Nastavená teplota</span></span>
+      <span><i style="background:var(--bake)"></i><span data-i18n="legendLid">Veko</span></span>
+      <span><i style="background:#2563eb"></i><span data-i18n="stateIdle">Pohotovosť</span></span>
+      <span><i style="background:#dc2626"></i><span data-i18n="stateHeating">Nahrievanie</span></span>
+      <span><i style="background:#059669"></i><span data-i18n="stateReady">Pripravené</span></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="head"><div class="title" data-i18n="bakeStats">Štatistika pečenia</div></div>
+    <div class="stats">
+      <div class="kpi"><div class="label" data-i18n="cycleTime">Čas cyklu</div><b id="sCycle">—</b><small id="sCycleSub"></small></div>
+      <div class="kpi"><div class="label" data-i18n="stability">Stabilita teploty</div><b id="sStable">—</b><small data-i18n="stabilityHint">času v pásme ±5 °C</small></div>
+      <div class="kpi wide"><div class="label" data-i18n="per10">Oblátky po 10 minútach</div><div id="sBars" class="bars"></div><small data-i18n="lastHour">posledná hodina, vpravo teraz</small></div>
+    </div>
+  </section>
+
+  <div class="bottom">
+    <section class="card"><div class="head"><div class="title" data-i18n="systemStatus">Stav systému a diagnostika</div></div><div id="diag" class="diag"></div></section>
+    <section class="card logcard"><div class="head"><div class="title" data-i18n="activityLog">Denník udalostí</div></div><div class="logbox"><div id="log" class="log"></div></div></section>
+  </div>
+</main>
+
+<main id="view-settings" class="hidden">
+  <div class="grid2">
+    <section class="card"><div class="body">
+      <div class="title" data-i18n="networkIdentity">Sieť a identita zariadenia</div>
+      <label class="field"><span data-i18n="hostname">Hostname</span><input id="hostname" class="input" maxlength="32"><small class="hint" data-i18n="hostnameHint"></small></label>
+      <label class="toggle"><span><span data-i18n="staticIp">Statická IP adresa</span><small class="hint" data-i18n="dhcpHint"></small></span><input id="staticIpEnabled" type="checkbox"></label>
+      <div id="staticFields" class="two hidden">
+        <label class="field">IP<input id="staticIp" class="input" inputmode="decimal"></label>
+        <label class="field"><span data-i18n="gateway">Brána</span><input id="gateway" class="input" inputmode="decimal"></label>
+        <label class="field"><span data-i18n="subnet">Maska</span><input id="subnet" class="input" inputmode="decimal"></label>
+        <label class="field">DNS<input id="dns" class="input" inputmode="decimal"></label>
+      </div>
+    </div><div id="connectedTo" class="hint"></div></section>
+
+    <section class="card"><div class="body">
+      <div class="title" data-i18n="securityTitle">Zabezpečenie webu a OTA</div>
+      <label class="toggle"><span data-i18n="requireLogin">Vyžadovať prihlásenie</span><input id="authEnabled" type="checkbox"></label>
+      <label class="field"><span data-i18n="adminUsername">Meno správcu</span><input id="adminUser" class="input" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <label class="field"><span data-i18n="adminPassword">Heslo správcu</span><span class="pwd"><input id="password" class="input" type="password" autocomplete="new-password"><button type="button" class="eye" data-eye="password"></button></span></label>
+    </div><div class="hint" data-i18n="securityHint"></div></section>
+
+    <section class="card"><div class="body">
+      <div class="row"><div class="title" data-i18n="timeSync">Synchronizácia času (NTP)</div><span id="timeBadge" class="pill">—</span></div>
+      <label class="toggle"><span data-i18n="enableNtp">NTP</span><input id="ntpEnabled" type="checkbox"></label>
+      <label class="field"><span data-i18n="ntpServer">NTP server</span><input id="ntpServer" class="input"></label>
+      <div class="two">
+        <label class="field"><span data-i18n="timezone">Časové pásmo</span><select id="timezone" class="input"><option>Europe/Bratislava</option><option>Europe/Prague</option><option>Europe/Berlin</option><option>Europe/London</option><option>America/New_York</option><option>America/Los_Angeles</option><option>Asia/Tokyo</option><option>UTC</option></select></label>
+        <label class="field"><span data-i18n="timeFormat">Formát času</span><select id="timeFormat" class="input"><option value="24">24 h</option><option value="12">12 h</option></select></label>
+      </div>
+    </div><div class="row"><span class="hint"><span data-i18n="deviceTime">Čas zariadenia</span>: <strong id="deviceTime">—</strong></span><button id="syncBtn" class="btn primary strong"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12A9 9 0 0 1 18.5 5.8L21 8M21 3v5h-5M3 21v-5h5"/></svg><span data-i18n="syncNow">Synchronizovať</span></button></div><div class="hint"><span data-i18n="lastSync">Posledná synchronizácia</span>: <strong id="lastSync">—</strong></div><div id="timeMsg" class="msg"></div></section>
+
+    <section class="card"><div class="body">
+      <div class="title" data-i18n="firmwareUpdate">Aktualizácia firmvéru (OTA)</div>
+      <div class="hint"><span data-i18n="currentVersion">Aktuálna verzia</span>: <strong id="fwNow">—</strong></div>
+      <label id="drop" class="drop"><input id="fwFile" type="file" accept=".bin" class="hidden"><strong id="dropName" data-i18n="dropFile">Kliknite alebo pretiahnite súbor .bin</strong><br><span data-i18n="otaMax">Najviac 1,9 MB</span></label>
+      <progress id="fwProgress" class="hidden" max="100" value="0"></progress>
+      <div id="fwMsg" class="msg"></div>
+    </div><button id="fwBtn" class="btn primary" disabled><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg><span data-i18n="uploadFirmware">Nahrať firmvér</span></button></section>
+
+    <section class="card"><div class="body">
+      <div class="title" data-i18n="heatTitle">Ohrev, ochrana a spotreba</div>
+      <div class="two">
+        <label class="field"><span data-i18n="coilPower">Príkon špirály (W)</span><input id="coilW" class="input" type="number" min="50" max="5000" step="10"></label>
+        <label class="field"><span data-i18n="autoOff">Auto-vypnutie (min)</span><input id="autoOffMin" class="input" type="number" min="0" max="240"><small class="hint" data-i18n="autoOffHint"></small></label>
+      </div>
+    </div><div id="safetyNote" class="hint"></div></section>
+
+    <section class="card"><div class="body">
+      <div class="title" data-i18n="systemActions">Systémové akcie</div>
+      <div class="two">
+        <a class="btn" href="/wifi" data-nav="wifi"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a11 11 0 0 1 14 0M1.4 9a16 16 0 0 1 21.2 0M8.5 16.1a6 6 0 0 1 7 0M12 20h.01"/></svg><span data-i18n="reconfigureWifi">Zmeniť Wi-Fi</span></a>
+        <button class="btn" data-act="restart"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 6.6a9 9 0 1 1-12.8 0M12 2v10"/></svg><span data-i18n="restartDevice">Reštartovať</span></button>
+        <button class="btn" data-act="wifi/forget"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2l20 20M8.5 16.1a6 6 0 0 1 7 0M5 12.5a11 11 0 0 1 5.2-2.7M19 12.5a11 11 0 0 0-2-1.5M1.4 9a16 16 0 0 1 4.3-2.8M22.6 9A16 16 0 0 0 10.7 5M12 20h.01"/></svg><span data-i18n="forgetWifi">Zabudnúť Wi-Fi</span></button>
+        <button class="btn warn" data-act="factory-reset"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg><span data-i18n="factoryReset">Továrenský reset</span></button>
+      </div>
+      <div id="actMsg" class="msg"></div>
+    </div><div class="hint" data-i18n="reconnectHint"></div></section>
+  </div>
+  <section class="card savebar"><span class="hint" data-i18n="savedNvs">Zmeny sa uložia do pamäte ESP32.</span><span id="saveMsg" class="msg"></span><button id="saveAll" class="btn primary"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"/></svg><span data-i18n="saveSettings">Uložiť nastavenia</span></button></section>
+</main>
+
+<main id="view-wifi" class="hidden">
+  <div class="grid2 wifigrid">
+    <section class="card" style="justify-content:flex-start">
+      <div class="head" style="margin:0"><div><div class="title" data-i18n="wifiAvailable">Dostupné Wi-Fi siete (2,4 GHz)</div><div class="sub" data-i18n="wifiPick">Vyberte sieť alebo zadajte názov ručne</div></div>
+        <div class="tools"><a class="btn small" href="/settings" data-nav="settings">← <span data-i18n="back">Späť</span></a><button id="scanBtn" class="btn small" data-i18n="scanShort">Hľadať siete</button></div></div>
+      <div id="scanState" class="hint"></div>
+      <div id="nets" class="nets"></div>
+    </section>
+    <form id="wifiForm" class="card" method="post" action="/savewifi">
+      <div class="body">
+        <div class="title" data-i18n="wifiSettings">Pripojenie k sieti</div>
+        <div class="hint"><span data-i18n="currentAp">Práve pripojený bod</span>: <strong id="curSsid">—</strong></div>
+        <label class="field"><span data-i18n="ssid">SSID</span><input id="ssid" name="ssid" class="input" autocomplete="off" required></label>
+        <label class="field"><span data-i18n="password">Heslo Wi-Fi</span><span class="pwd"><input id="pass" name="pass" class="input" type="password" autocomplete="new-password"><button type="button" class="eye" data-eye="pass"></button></span></label>
+      </div>
+      <div><button class="btn primary" style="width:100%" type="submit" data-i18n="saveConnect">Uložiť a pripojiť</button><div id="wifiMsg" class="msg"></div><div class="hint" data-i18n="reconnectHint"></div></div>
+    </form>
+  </div>
+</main>
+
+<main id="view-login" class="hidden">
+  <form id="loginForm" class="card login">
+    <div class="center"><svg class="logo"><use href="#logoMark"/></svg><h2>Oblátkovač</h2><p class="hint" data-i18n="loginSubtitle"></p></div>
+    <div id="loginError" class="banner hidden" style="margin:0" role="alert"></div>
+    <label class="field"><span data-i18n="loginUsername">Meno</span><input id="user" class="input" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="field"><span data-i18n="loginPassword">Heslo</span><span class="pwd"><input id="loginPass" class="input" type="password" autocomplete="current-password" required><button type="button" class="eye" data-eye="loginPass"></button></span></label>
+    <button id="loginBtn" class="btn primary" type="submit"><span data-i18n="signIn">Prihlásiť sa</span> →</button>
+  </form>
+</main>
+
+<footer>Oblátkovač · <span id="fw">Firmware</span> · <span data-i18n="pageLoad">Načítanie</span>: <span id="loadTime">—</span></footer>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const $=id=>document.getElementById(id),$$=s=>document.querySelectorAll(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let words={},lang='sk',theme='auto',view='',ver={},st=null,lost=false,fails=0,lastOk=Date.now(),busy=false,uploading=false,
+samples=[],log=[],heat=[],lastPoint=0,range=900,histAt=0,evAt=0,seenUp=0,dirty=false,draft={},loaded=false,fetchError='';
+const tr=k=>words[k]||k;
+const fill=(k,v)=>tr(k).replace('{value}',v);
+const num=v=>v!=null&&Number.isFinite(Number(v));
+const dec=(v,d=1)=>Number(v).toLocaleString(lang==='sk'?'sk-SK':'en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const secs=v=>num(v)?Math.max(0,Math.round(v))+' s':'—';
+/* card value: big number, small unit */
+const big=(v,unit)=>v+'<i class="unit">'+esc(unit)+'</i>';
+const bigSecs=v=>num(v)?big(Math.max(0,Math.round(v)),'s'):'—';
+function dur(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),p=n=>String(n).padStart(2,'0');return(h?p(h)+'h ':'')+p(m)+'m '+p(s%60)+'s'}
+function ago(s){s=Math.max(0,Math.floor(s));const v=s<60?s+'s':s<3600?Math.floor(s/60)+'m':Math.floor(s/3600)+'h';return tr('agoFmt').replace('{value}',v)}
+function clock(epoch,full){const o={timeStyle:'medium',hour12:st&&st.timeFormat==='12',timeZone:st&&st.timezone||'Europe/Bratislava'};if(full)o.dateStyle='short';try{return new Intl.DateTimeFormat(lang==='sk'?'sk-SK':'en-GB',o).format(epoch*1000)}catch(e){return new Date(epoch*1000).toLocaleTimeString()}}
+let toastTimer;
+function toast(text,bad){const t=$('toast');t.textContent=text;t.className='toast'+(bad?' bad':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='toast hidden',3500)}
+function msg(id,text,bad){$(id).textContent=text;$(id).classList.toggle('bad',!!bad)}
+
+/* theme and language */
+try{theme=localStorage.getItem('waffleTheme')||'auto'}catch(e){}
+const darkQuery=matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){document.documentElement.dataset.theme=theme==='dark'||(theme==='auto'&&darkQuery.matches)?'dark':'light';$('themeBtn').textContent={light:'☀',dark:'☾',auto:'◐'}[theme]||'◐';$('themeBtn').title=tr('theme_'+theme)}
+$('themeBtn').onclick=()=>{theme={light:'dark',dark:'auto',auto:'light'}[theme]||'light';try{localStorage.setItem('waffleTheme',theme)}catch(e){}applyTheme()};
+if(darkQuery.addEventListener)darkQuery.addEventListener('change',applyTheme);
+function translate(){document.documentElement.lang=lang;$$('[data-i18n]').forEach(e=>{if(words[e.dataset.i18n]!=null)e.textContent=words[e.dataset.i18n]});$$('[data-title]').forEach(e=>{e.title=tr(e.dataset.title);e.setAttribute('aria-label',e.title)});$$('[data-eye]').forEach(labelEye);$('langBtn').textContent=lang.toUpperCase();$('password').placeholder=tr('passwordKeep');$('ssid').placeholder=tr('ssidPlaceholder');applyTheme();render();renderLog();draw()}
+async function loadWords(){const r=await fetch('/api/translations?lang='+lang,{cache:'no-store'});words=await r.json();translate()}
+async function initLanguage(){try{const d=await(await fetch('/api/language',{cache:'no-store'})).json();lang=d.language==='sk'?'sk':'en';await loadWords()}catch(e){}}
+$('langBtn').onclick=async()=>{const next=lang==='sk'?'en':'sk';try{const r=await fetch('/api/language',{method:'POST',body:new URLSearchParams({language:next})});if(!r.ok)throw 0;lang=next;await loadWords()}catch(e){toast(tr('connectionError'),true)}};
+
+/* password eyes */
+const EYE='<svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 21 21 3"/></svg>';
+function labelEye(b){b.title=tr(b.classList.contains('shown')?'hide':'show');b.setAttribute('aria-label',b.title)}
+$$('[data-eye]').forEach(b=>{b.innerHTML=EYE;b.onclick=()=>{const i=$(b.dataset.eye);i.type=i.type==='password'?'text':'password';b.classList.toggle('shown',i.type==='text');labelEye(b)}});
+
+/* navigation */
+function pathView(){const p=location.pathname;return p==='/settings'?'settings':p==='/login'?'login':p==='/'?'dashboard':'wifi'}
+function show(v){view=v;for(const n of ['dashboard','settings','wifi','login'])$('view-'+n).classList.toggle('hidden',n!==v);$$('.tab[data-nav]').forEach(a=>a.classList.toggle('active',a.dataset.nav===v));$$('.authed').forEach(e=>e.classList.toggle('hidden',v==='login'));scrollTo(0,0);if(v==='wifi'){scan();render()}if(v==='dashboard'||v==='settings'){lastOk=Date.now();refresh();draw()}}
+$$('[data-nav]').forEach(a=>a.addEventListener('click',e=>{if(view==='login')return;e.preventDefault();const v=a.dataset.nav;history.pushState(null,'',v==='dashboard'?'/':'/'+v);show(v)}));
+addEventListener('popstate',()=>show(pathView()));
+
+/* HTTP */
+function goLogin(){const p=location.pathname;location.href='/login?redir='+(p==='/settings'||p==='/wifi'?p:'/')}
+async function get(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});if(r.status===401)goLogin();if(!r.ok)throw Error(await r.text());const d=await r.json();lastOk=Date.now();return d}
+async function post(url,obj){const r=await fetch(url,{method:'POST',body:new URLSearchParams(obj||{})});if(r.status===401)goLogin();if(!r.ok)throw Error(await r.text());return r.json()}
+function errorText(e){try{return tr('err_'+JSON.parse(e.message).error)}catch(x){return e.message||tr('connectionError')}}
+
+/* quick controls */
+function bounds(k){return k==='target'?[st.minTemp,st.maxTemp]:[st.minTime,st.maxTime]}
+function step(k,d){if(!st||lost)return;const[a,b]=bounds(k);draft[k]=Math.max(a,Math.min(b,draft[k]+d));dirty=true;render()}
+$$('[data-step]').forEach(b=>{let wait,rep;const stop=()=>{clearTimeout(wait);clearInterval(rep)},go=()=>step(b.dataset.step,Number(b.dataset.d));
+b.addEventListener('pointerdown',e=>{if(e.button)return;stop();go();wait=setTimeout(()=>rep=setInterval(go,90),450)});
+['pointerup','pointerleave','pointercancel','blur'].forEach(n=>b.addEventListener(n,stop));
+b.addEventListener('click',e=>{if(e.detail===0)go()});b.addEventListener('contextmenu',e=>e.preventDefault())});
+$('saveQuick').onclick=async()=>{if(!st)return;const sent={target:draft.target,duration:draft.duration};try{await post('/api/settings',sent);if(draft.target===sent.target&&draft.duration===sent.duration){dirty=false;st.target=sent.target;st.duration=sent.duration}toast(tr('settingsSaved'));render();refresh()}catch(e){toast(e.message||tr('connectionError'),true)}};
+$('runBtn').onclick=async()=>{if(!st)return;try{await post('/api/control',{cmd:st.run?'STOP':'RUN'})}catch(e){toast(tr('commandFailed'),true)}refresh()};
+
+/* arc thermometer. The firmware reports the highest setpoint (maxTemp) and the critical temperature (safeTemp);
+   the red zone starts at the critical one and is as wide as the gap between the two, which is where the scale ends. */
+let gaugeCrit=190,gaugeEnd=200;
+const angle=t=>-105+Math.max(0,Math.min(gaugeEnd,t))/gaugeEnd*210;
+function polar(r,a){const x=(a-90)*Math.PI/180;return[(115+r*Math.cos(x)).toFixed(1),(96+r*Math.sin(x)).toFixed(1)]}
+function arc(a,b){return'M '+polar(78,a)+' A 78 78 0 '+(b-a>180?1:0)+' 1 '+polar(78,b)}
+function gauge(temp,target){$('gTrack').setAttribute('d',arc(-105,105));if(st){gaugeCrit=st.safeTemp;gaugeEnd=2*st.safeTemp-st.maxTemp}
+$('gDanger').setAttribute('d',arc(angle(gaugeCrit),105));$('gEnd').textContent=gaugeEnd;
+const has=num(target);for(const id of['gBand','gTick','gTarget'])$(id).style.display=has?'':'none';
+if(has){$('gBand').setAttribute('d',arc(angle(target-5),angle(+target+5)));const a=angle(target),p=polar(66,a),q=polar(90,a),l=polar(53,a),k=$('gTick');k.setAttribute('x1',p[0]);k.setAttribute('y1',p[1]);k.setAttribute('x2',q[0]);k.setAttribute('y2',q[1]);$('gTarget').setAttribute('x',l[0]);$('gTarget').setAttribute('y',+l[1]+4);$('gTarget').textContent=target}
+const ok=num(temp);$('gArc').style.display=ok?'':'none';if(ok)$('gArc').setAttribute('d',arc(-105,Math.max(-103,angle(temp))));$('gTemp').textContent=ok?Number(temp).toFixed(1):'N/A';$('gTemp').style.fill=ok?'var(--text)':'var(--faint)'}
+
+/* dashboard rendering. lost: ESP32 does not answer. nanoOff: it answers, but has no Nano data. */
+function setNA(id,na,html){const e=$(id);e.classList.toggle('na',na);if(na)e.textContent='N/A';else e.innerHTML=html}
+function machineState(d,nanoOff){if(lost||!d)return'offline';if(nanoOff||d.fault||d.safetyTrip)return'alarm';if(!d.run)return'idle';if(d.bakeState===2)return'done';if(d.bakeState===1)return'baking';return d.preheated?'ready':'heating'}
+function render(){
+ const d=st,nanoOff=!!d&&!d.nanoOnline,off=lost||nanoOff||!d,state=machineState(d,nanoOff);
+ $('conn').className='conn authed'+(view==='login'||(view==='wifi'&&!st)?' hidden':'')+(lost||!d?' na':nanoOff?' bad':'');
+ $('connText').textContent=lost||!d?'Nano N/A':'Nano '+tr(nanoOff?'nanoOffline':'nanoOnline');
+ $('banner').classList.toggle('hidden',!lost&&!nanoOff);$('bannerText').textContent=tr(lost?'offlineDevice':'offlineNano');
+ $$('.ctl').forEach(b=>b.disabled=lost||!d);
+ const run=!!d&&d.run;$('runBtn').disabled=lost||!d||(!run&&(nanoOff||d.fault));
+ $('runBtn').className='btn ctl '+(run?'stop':'start');$('runBtn').textContent=run?'■ '+tr('stop'):'▶ '+tr('start');
+ $('saveQuick').className='btn ctl '+(dirty?'dirty':'primary');$('saveQuick').textContent=tr(dirty?'saveChanges':'save');
+ $('hero').className='hero '+state;
+ $('badge').textContent=tr(state==='alarm'?(nanoOff?'hero_nano':d.fault?'hero_sensor':'hero_overtemp'):'hero_'+state);
+ if(d&&!dirty){draft={target:d.target,duration:d.duration}}
+ $('setTarget').textContent=d&&!lost?draft.target:'—';$('setDuration').textContent=d&&!lost?draft.duration:'—';
+ gauge(off?null:d.temp,d&&!lost?draft.target:null);
+ const hp=$('heaterPill'),hold=!off&&run&&d.preheated&&!d.heater;
+ hp.className='pill'+(off?'':d.heater?' heat':hold?' ok':' idle');
+ $('heaterText').textContent=off?'N/A':tr(d.heater?'heaterOn':hold?'heaterHold':'heaterOff');
+ const lp=$('lidPill');lp.className='pill'+(off?'':d.lidClosed?' ok':' amber');
+ lp.innerHTML='<span class="dot"></span>'+esc(off?'N/A':d.lidClosed?tr('lidClosedShort'):tr('lidOpenNow')+(d.lidOpenS?' ('+d.lidOpenS+' s)':''));
+ let timer='N/A',of='',sub='',pct=0;
+ if(!off){
+  of=fill('ofSeconds',d.duration);
+  if(state==='baking'){timer=d.remaining+' s';pct=Math.round(100*d.remaining/d.duration);of+=' ('+pct+' %)';sub=tr('remainingToEnd')}
+  else if(state==='done'){timer='+'+d.overtime+' s';pct=100;sub=tr('wafersDone')}
+  else if(state==='ready'){timer=d.duration+' s';pct=100;sub=tr(d.lidClosed?'readyClosed':'readyPour')}
+  else if(state==='heating'){pct=num(d.temp)?Math.min(100,Math.round(100*d.temp/d.target)):0;timer=pct+' %';sub=fill('heatingTo',d.target)}
+  else{timer=d.duration+' s';sub=tr(state==='alarm'?(d.fault?'sensorFaultErr':'hero_overtemp'):'idleHint')}
+ }else sub=tr(lost?'offlineDevice':'offlineNano');
+ $('timer').textContent=timer;$('timer').classList.toggle('na',off);$('timerOf').textContent=of;$('timerSub').textContent=sub;$('progress').style.width=pct+'%';$('progress').style.setProperty('--track-w',$('progress').parentNode.clientWidth+'px');
+ const none=lost||!d;
+ setNA('kCount',none,none?'':big(d.count,tr('pcs')));
+ setNA('kRate',none,none||!num(d.rate)?'—':big(Math.round(d.rate),'/h'));
+ setNA('kBake',none,none?'':bigSecs(d.bakeAvg));$('kBakeSub').textContent=none?'':fill('setSeconds',d.duration);
+ setNA('kOpen',none,none?'':bigSecs(d.openAvg));
+ const dev=off?null:deviation(samples.filter(s=>s[0]>=lastPoint-range));
+ setNA('kDev',off,dev?'<span class="over">▲+'+dev.over.toFixed(1)+'°</span><span class="under">▼−'+dev.under.toFixed(1)+'°</span>':'—');
+ $('kDevCard').title=dev?tr('avgDeviation')+': '+dev.avg.toFixed(1)+' °C':'';
+ renderStats();renderEnergy();renderDiag();renderSettingsInfo()}
+/* overshoot / undershoot against the setpoint, counted once the setpoint has been reached */
+function deviation(list){let reached=false,target=null,over=0,under=0,sum=0,n=0;for(const s of list){const t=s[1],set=s[2];if(!s[3]||set!==target){reached=false;target=set}if(!s[3]||t==null)continue;if(!reached&&t>=set)reached=true;if(!reached)continue;const x=t-set;over=Math.max(over,x);under=Math.max(under,-x);sum+=Math.abs(x);n++}return n?{over,under,avg:sum/n}:null}
+function renderStats(){const d=lost?null:st;
+ setNA('sCycle',!d,d?bigSecs(d.cycleAvg):'');
+ $('sCycleSub').textContent=d&&num(d.cycleMin)?'min '+d.cycleMin+' s · max '+d.cycleMax+' s':tr('cycleHint');
+ setNA('sStable',!d,d&&num(d.stability)?big(Math.round(d.stability),'%'):'—');
+ const p=d&&d.per10||[0,0,0,0,0,0],max=Math.max(1,...p);
+ $('sBars').innerHTML=p.map(v=>'<div><span>'+(d?v:'—')+'</span><i style="height:'+Math.round(v*44/max)+'px"></i></div>').join('')}
+function renderEnergy(){const d=lost?null:st,wh=d&&num(d.energyWh)?d.energyWh:null;
+ setNA('eWh',!d,wh==null?'—':wh>=1000?big(dec(wh/1000,2),'kWh'):big(dec(wh,wh<100?1:0),'Wh'))}
+function kv(k,v,cls){return'<div class="kv"><span>'+esc(k)+'</span><b'+(cls?' class="'+cls+'"':'')+'>'+esc(v)+'</b></div>'}
+function renderDiag(){const d=st||{},none=lost||!st,na=v=>none?'N/A':v;
+ const rssi=Number(d.wifiRssi),signal=d.wifiConnected?rssi+' dBm ('+Math.max(0,Math.min(100,Math.round(2*(rssi+100))))+'%)':'—';
+ const frag=d.freeHeap>0&&d.maxAllocHeap!=null?Math.max(0,Math.min(100,Math.round(100-d.maxAllocHeap*100/d.freeHeap))):0;
+ let status=tr('statusOk'),cls='green';
+ if(fetchError){status=fetchError;cls='red'}else if(!d.nanoOnline){status=tr('nanoDisconnectedErr');cls='red'}else if(d.fault){status=tr('sensorFaultErr');cls='red'}else if(d.safetyTrip){status=tr('hero_overtemp');cls='red'}else if(d.run)status=tr('heatingActive');
+ $('diag').innerHTML=kv(tr('ipAddress'),na(d.ip||'—'))+kv(tr('nanoStatus'),na(tr(d.nanoOnline?'nanoOnline':'nanoOffline')),none?'':d.nanoOnline?'green':'red')
+ +kv(tr('hostname'),na(d.hostname?d.hostname+(d.hostname.includes('.')?'':'.local'):'—'))+kv(tr('uptime'),na(dur(d.uptime)))
+ +kv(tr('wifiSignal'),na(signal))+kv(tr('freeRam'),na(Math.round((d.freeHeap||0)/1024)+' KB ('+frag+'% frag)'))
+ +kv(tr('wifiSsid'),na(d.wifiSsid||'—'))+kv(tr('cpuLoadTemp'),na((num(d.cpuLoad)?Number(d.cpuLoad).toFixed(1)+'%':'—')+(num(d.chipTemp)?' / '+Number(d.chipTemp).toFixed(1)+' °C':'')))
+ +kv(tr('encoderMode'),none||!d.nanoOnline?'N/A':d.encoderMode==='time'?tr('encoderModeTime'):d.encoderMode==='temperature'?tr('encoderModeTemp'):'—')+kv(tr('statusError'),status,cls)
+ +kv(tr('resetReason'),na(d.resetReason||'—'))+kv(tr('chip'),na((d.chip||'ESP32-C3')+' ('+(d.cpuMhz||160)+' MHz)'))}
+function detail(a){const k={target_changed:'detail_temperature',temp_reached:'detail_temperature',overtemp_stop:'detail_temperature',time_changed:'detail_duration',timer_done:'detail_duration',lid_closed:'detail_open_duration',bake_complete:'detail_bake_duration'}[a.type];return k?' · '+fill(k,a.value):''}
+function renderLog(){$('log').innerHTML=log.length?log.slice().reverse().map(a=>'<div><time>'+(a.epoch?clock(a.epoch):'T+'+secs(a.sec))+'</time><b>'+esc(tr('evt_'+a.type)+detail(a))+'</b><small>'+(st?ago(st.uptime-a.sec):'')+'</small></div>').join(''):'<div><b>'+esc(tr('noActivities'))+'</b></div>'}
+
+/* chart: temperature, lid square wave, heating state band */
+const stateColor=s=>s===1?'#dc2626':s===2?'#059669':'#2563eb';
+let geo=null;
+function draw(){const svg=$('chart'),W=$('chartWrap').clientWidth,H=265;if(!W)return;
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);
+ const L=40,R=W-18,T=14,B=188,end=lastPoint,start=end-range,pts=samples.filter(s=>s[0]>=start);
+ const showA=$('showActual').checked,showT=$('showTarget').checked,vals=[];
+ for(const s of pts){if(showA&&s[1]!=null)vals.push(s[1]);if(showT)vals.push(s[2])}
+ geo=null;
+ if(!vals.length){svg.innerHTML='<text x="'+W/2+'" y="110" text-anchor="middle">'+esc(tr('chartEmpty'))+'</text>';return}
+ let min=Math.min(...vals)-2,max=Math.max(...vals)+2;if(max-min<8){const m=(max+min)/2;min=m-4;max=m+4}
+ const x=t=>(L+(t-start)/range*(R-L)).toFixed(1),y=v=>(B-(v-min)/(max-min)*(B-T)).toFixed(1);
+ let o='<defs><linearGradient id="grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e7490" stop-opacity=".28"/><stop offset="1" stop-color="#0e7490" stop-opacity=".01"/></linearGradient></defs>';
+ for(let i=0;i<5;i++){const yy=T+i*(B-T)/4;o+='<line x1="'+L+'" x2="'+R+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--line)"/><text x="2" y="'+(yy+4)+'">'+Math.round(max-i*(max-min)/4)+'°</text>'}
+ const line=i=>{let p='',pen=false;for(const s of pts){if(s[i]==null){pen=false;continue}p+=(pen?'L':'M')+x(s[0])+' '+y(s[i]);pen=true}return p};
+ if(showA){const v=pts.filter(s=>s[1]!=null);if(v.length>1)o+='<path d="M'+x(v[0][0])+' '+B+v.map(s=>'L'+x(s[0])+' '+y(s[1])).join('')+'L'+x(v[v.length-1][0])+' '+B+'Z" fill="url(#grad)"/>'}
+ if(showT)o+='<path d="'+line(2)+'" fill="none" stroke="#059669" stroke-width="2" stroke-dasharray="6 4"/>';
+ if(showA)o+='<path d="'+line(1)+'" fill="none" stroke="var(--primary)" stroke-width="2.4" stroke-linejoin="round"/>';
+ let lid='',prev=0;for(const s of pts){const yy=s[4]?206:230;lid+=lid?'L'+x(s[0])+' '+prev+'L'+x(s[0])+' '+yy:'M'+x(s[0])+' '+yy;prev=yy}
+ o+='<path d="'+lid+'L'+R+' '+prev+'" fill="none" stroke="#d97706" stroke-width="2"/><text x="'+(R+5)+'" y="210">O</text><text x="'+(R+5)+'" y="234">'+(lang==='sk'?'Z':'C')+'</text>';
+ if(heat.length){let state=heat[0][2]||heat[0][1]!==1?heat[0][1]:0,from=start;const seg=(a,b,s)=>{if(b>a)o+='<line x1="'+x(a)+'" x2="'+x(b)+'" y1="250" y2="250" stroke="'+stateColor(s)+'" stroke-width="5"/>'};
+  for(const e of heat){if(e[0]<start){state=e[1];continue}if(e[0]>end)break;seg(from,e[0],state);from=e[0];state=e[1]}seg(from,end,state)}
+ o+='<line id="cross" y1="'+T+'" y2="253" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>';
+ svg.innerHTML=o;geo={L,R,W,start,pts}}
+function chartMeta(){const label={900:'15 min',1800:'30 min',3600:'1 h',10800:'3 h'}[range];$('chartMeta').textContent=samples.length+' '+tr('samples')+' · '+label+' · '+tr('updated')+' '+new Date().toLocaleTimeString()}
+function hover(e){const c=$('cross'),tip=$('tip');if(!geo||!c)return;const box=$('chartWrap').getBoundingClientRect(),px=Math.max(geo.L,Math.min(geo.R,e.clientX-box.left)),t=geo.start+(px-geo.L)/(geo.R-geo.L)*range;
+ let best=geo.pts[0];for(const s of geo.pts)if(Math.abs(s[0]-t)<Math.abs(best[0]-t))best=s;
+ const bx=geo.L+(best[0]-geo.start)/range*(geo.R-geo.L);c.setAttribute('x1',bx);c.setAttribute('x2',bx);c.setAttribute('visibility','visible');
+ const when=st&&st.timeSynced?clock(st.epoch-(st.uptime-best[0])):ago((st?st.uptime:lastPoint)-best[0]);
+ tip.innerHTML='<strong>'+esc(when)+'</strong> · '+(best[1]==null?'N/A':Number(best[1]).toFixed(1)+' °C')+' / '+best[2]+' °C';
+ tip.classList.remove('hidden');tip.style.left=Math.max(0,Math.min(geo.W-tip.offsetWidth,bx+10))+'px'}
+$('chartWrap').addEventListener('pointermove',hover);$('chartWrap').addEventListener('pointerdown',hover);
+$('chartWrap').addEventListener('pointerleave',e=>{if(e.pointerType!=='mouse')return;$('tip').classList.add('hidden');const c=$('cross');if(c)c.setAttribute('visibility','hidden')});
+$$('[data-range]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.range);$$('[data-range]').forEach(x=>x.classList.toggle('active',x===b));chartMeta();draw();render()});
+$('showActual').onchange=$('showTarget').onchange=draw;
+addEventListener('resize',draw);
+
+/* settings */
+function toggleStatic(){$('staticFields').classList.toggle('hidden',!$('staticIpEnabled').checked)}
+$('staticIpEnabled').onchange=toggleStatic;
+async function loadPassword(){try{const r=await fetch('/api/password',{cache:'no-store'});if(!r.ok)return;const d=await r.json();if(!$('password').value)$('password').value=d.password||''}catch(e){}}
+function populate(d){if(loaded)return;loaded=true;loadPassword();
+ const s=d.staticIpEnabled;$('hostname').value=d.hostname||'';$('staticIpEnabled').checked=!!s;toggleStatic();$('staticIp').value=d.staticIp||d.ip||'';$('subnet').value=(s?d.subnet:d.currentSubnet||d.subnet)||'';$('gateway').value=(s?d.gateway:d.currentGateway||d.gateway)||'';$('dns').value=(s?d.dns:d.currentDns||d.dns)||'';
+ $('ntpEnabled').checked=!!d.ntpEnabled;$('ntpServer').value=d.ntpServer||'pool.ntp.org';$('timezone').value=d.timezone||'Europe/Bratislava';$('timeFormat').value=d.timeFormat||'24';$('authEnabled').checked=!!d.auth;
+ $('coilW').value=d.coilW;$('adminUser').value=d.adminUser||'admin';$('autoOffMin').value=d.autoOffMin}
+function renderSettingsInfo(){const d=st;if(!d)return;
+ $('safetyNote').textContent=fill('safetyNote',d.safeTemp);
+ $('connectedTo').textContent=d.wifiConnected?tr('connectedTo')+' '+d.wifiSsid+' ('+d.wifiRssi+' dBm)':'';
+ $('deviceTime').textContent=d.timeSynced&&!lost?clock(d.epoch,true):tr('notSynced');
+ $('lastSync').textContent=d.lastSync?clock(d.lastSync,true):'—';
+ $('timeBadge').textContent=tr(d.timeSynced?'synced':'notSynced');$('timeBadge').className='pill '+(d.timeSynced?'ok':'amber')}
+function waitForRestart(id){let n=0;const poll=async()=>{try{if((await fetch('/api/version',{cache:'no-store'})).ok){location.reload();return}}catch(e){}if(++n<40)setTimeout(poll,1500);else msg(id,tr('reconnectManually'),true)};setTimeout(poll,4000)}
+$('saveAll').onclick=async()=>{if(!loaded){msg('saveMsg',tr('connectionError'),true);return}
+ const body={staticIpEnabled:$('staticIpEnabled').checked?'1':'0',ntpEnabled:$('ntpEnabled').checked?'1':'0',authEnabled:$('authEnabled').checked?'1':'0',password:$('password').value};
+ for(const k of['hostname','staticIp','subnet','gateway','dns','ntpServer','timezone','timeFormat','adminUser','coilW','autoOffMin'])body[k]=$(k).value.trim();
+ body.timezone=$('timezone').value;
+ const ipv4=v=>/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(v),inRange=(v,a,b)=>/^\d+$/.test(v)&&+v>=a&&+v<=b;
+ let bad='';
+ if(!/^[A-Za-z0-9]([A-Za-z0-9-]{0,30}[A-Za-z0-9])?$/.test(body.hostname))bad='invalid_hostname';
+ else if(body.staticIpEnabled==='1'&&![body.staticIp,body.subnet,body.gateway,body.dns].every(ipv4))bad='invalid_ip_configuration';
+ else if(!body.ntpServer)bad='invalid_time_settings';
+ else if(body.password&&new TextEncoder().encode(body.password).length<8)bad='password_too_short';
+ else if(!/^[A-Za-z0-9._-]{3,32}$/.test(body.adminUser))bad='invalid_username';
+ else if(!inRange(body.coilW,50,5000)||!inRange(body.autoOffMin,0,240))bad='invalid_heater_settings';
+ if(bad){msg('saveMsg',tr('err_'+bad),true);return}
+ $('saveAll').disabled=true;
+ try{const r=await post('/api/save-settings',body);if(r.restarting){msg('saveMsg',tr('settingsSaved')+' · '+tr('restarting'));waitForRestart('saveMsg');return}msg('saveMsg',tr('settingsSaved'));loaded=false;await refresh()}catch(e){msg('saveMsg',errorText(e),true)}
+ $('saveAll').disabled=false};
+$('syncBtn').onclick=async()=>{try{await post('/api/time-sync');msg('timeMsg',tr('synced'));refresh()}catch(e){msg('timeMsg',errorText(e),true)}};
+$$('[data-act]').forEach(b=>b.onclick=async()=>{const a=b.dataset.act,q={restart:'confirmRestart','wifi/forget':'confirmForgetWifi','factory-reset':'confirmFactoryReset'}[a];if(!confirm(tr(q)))return;try{await post('/api/'+a);msg('actMsg',tr('restarting'));if(a==='restart')waitForRestart('actMsg')}catch(e){msg('actMsg',errorText(e),true)}});
+
+/* firmware upload */
+let fwFile=null;
+function pick(f){fwFile=f&&/\.bin$/i.test(f.name)?f:null;$('fwBtn').disabled=!fwFile||uploading;if(fwFile){$('dropName').removeAttribute('data-i18n');$('dropName').textContent=fwFile.name;msg('fwMsg','')}else if(f)msg('fwMsg',tr('selectFirmware'),true)}
+$('fwFile').onchange=e=>pick(e.target.files[0]);
+['dragover','dragenter','dragleave','drop'].forEach(n=>$('drop').addEventListener(n,e=>{e.preventDefault();$('drop').classList.toggle('over2',n==='dragover'||n==='dragenter');if(n==='drop'&&!uploading)pick(e.dataTransfer.files[0])}));
+$('fwBtn').onclick=()=>{if(!fwFile||!confirm(tr('confirmUpload')))return;const bar=$('fwProgress'),x=new XMLHttpRequest(),data=new FormData();data.append('firmware',fwFile);uploading=true;$('fwBtn').disabled=true;bar.value=0;bar.classList.remove('hidden');msg('fwMsg',tr('uploading'));
+ const failed=t=>{uploading=false;$('fwBtn').disabled=false;bar.classList.add('hidden');msg('fwMsg',tr('uploadFailed')+(t?': '+t:''),true)};
+ x.upload.onprogress=e=>{if(e.lengthComputable){bar.value=Math.round(e.loaded*100/e.total);msg('fwMsg',tr('uploading')+' '+bar.value+' %')}};
+ x.onload=()=>{if(x.status===200){bar.value=100;msg('fwMsg',tr('uploadDone'));waitForRestart('fwMsg')}else if(x.status===401)goLogin();else failed(x.responseText)};
+ x.onerror=()=>failed('');x.open('POST','/update');x.send(data)};
+
+/* Wi-Fi */
+let scanning=false;
+const WIFI='<svg class="i sig" viewBox="0 0 24 24"><path d="M5 12.500a11 11 0 0 1 14 0M1.400 9a16 16 0 0 1 21.200 0M8.500 16.100a6 6 0 0 1 7 0M12 20h.01"/></svg>';
+const LOCK='<svg class="i lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+async function scan(){if(scanning)return;scanning=true;const state=$('scanState'),list=$('nets');$('scanBtn').disabled=true;state.textContent=tr('scanning');list.replaceChildren();
+ try{let d=await get('/api/wifi-scan?start=1'),n=0;while(d.state==='scanning'&&n++<30){await new Promise(ok=>setTimeout(ok,500));d=await get('/api/wifi-scan')}
+  if(d.state!=='done')state.textContent=tr('scanFailed');else if(!d.networks.length)state.textContent=tr('noNetworks');else{state.textContent=tr('networksFound')+' '+d.networks.length;
+   for(const w of d.networks.sort((a,b)=>b.rssi-a.rssi)){const b=document.createElement('button');b.type='button';b.className='net';b.innerHTML=WIFI+'<div><strong>'+esc(w.ssid)+'</strong><small>'+esc((w.ssid===ver.ssid?tr('connectedNow')+' · ':'')+tr(w.secure?'secured':'openNet'))+'</small></div>'+(w.secure?LOCK:'')+'<code>'+Number(w.rssi)+' dBm</code>';
+    b.onclick=()=>{$$('.net').forEach(e=>e.classList.remove('sel'));b.classList.add('sel');$('ssid').value=w.ssid;$('pass').focus()};list.appendChild(b)}}
+ }catch(e){state.textContent=tr('scanError')}scanning=false;$('scanBtn').disabled=false}
+$('scanBtn').onclick=scan;
+$('wifiForm').onsubmit=async e=>{e.preventDefault();try{const r=await fetch('/savewifi',{method:'POST',body:new URLSearchParams({ssid:$('ssid').value,pass:$('pass').value})});if(r.status===401){goLogin();return}if(!r.ok)throw 0;msg('wifiMsg',tr('savingWifi'))}catch(x){msg('wifiMsg',tr('connectionError'),true)}};
+
+/* login */
+$('loginForm').onsubmit=async e=>{e.preventDefault();let key='';$('loginBtn').disabled=true;$('loginError').classList.add('hidden');
+ try{const r=await fetch('/login',{method:'POST',body:new URLSearchParams({username:$('user').value,password:$('loginPass').value})});
+  if(r.ok){const to=new URLSearchParams(location.search).get('redir');location.replace(['/','/settings','/wifi'].includes(to)?to:'/');return}
+  key=r.status===429?'loginBlocked':r.status===401?'loginFailed':'connectionError'}catch(x){key='connectionError'}
+ $('loginBtn').disabled=false;$('loginError').textContent=tr(key);$('loginError').classList.remove('hidden')};
+
+/* polling */
+function setLost(){lost=true;render()}
+async function refresh(){if(busy||uploading||(view!=='dashboard'&&view!=='settings'))return;busy=true;
+ try{const d=await get('/api/status');fetchError='';fails=0;lost=false;
+  /* a smaller uptime means the device restarted, so the old history no longer fits */
+  if(d.uptime<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0}seenUp=d.uptime;st=d;populate(d);render();
+  const now=Date.now();
+  if(!histAt||now-histAt>=10000){const h=await get('/api/history?from='+lastPoint);for(const s of h.samples){samples.push(s);lastPoint=Math.max(lastPoint,s[0])}samples=samples.filter(s=>s[0]>=lastPoint-10800);histAt=now;chartMeta();draw();render()}
+  if(!evAt||now-evAt>=5000){const ev=await get('/api/events');log=ev.activities||[];heat=ev.heater||[];evAt=now;renderLog();draw()}
+ }catch(e){fetchError=tr('connectionError');if(++fails>=2)setLost();else render()}
+ busy=false}
+setInterval(()=>{if(!uploading&&!lost&&(view==='dashboard'||view==='settings')&&!document.hidden&&Date.now()-lastOk>4000)setLost()},500);
+setInterval(refresh,1000);
+async function start(){applyTheme();await initLanguage();
+ try{ver=await(await fetch('/api/version',{cache:'no-store'})).json();const v='v'+ver.version+' · '+ver.buildDate+' '+ver.buildTime;$('fw').textContent=v;$('fwNow').textContent='v'+ver.version;$('logoutBtn').classList.toggle('hidden',!ver.auth||pathView()==='login');$('curSsid').textContent=ver.ssid||'—'}catch(e){}
+ /* in setup-network mode the front page is the Wi-Fi setup */
+ if(ver.apMode&&location.pathname==='/')history.replaceState(null,'','/wifi');
+ show(pathView())}
+addEventListener('load',()=>{$('loadTime').textContent=(performance.now()/1000).toFixed(2)+' s'});
+start();
+</script>
+</body>
+</html>
