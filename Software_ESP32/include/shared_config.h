@@ -5,7 +5,7 @@
 //   WAFFLE_MIN_TEMPERATURE_C        default minimum
 //   WAFFLE_MAX_TEMPERATURE_C        default maximum and the ceiling: Settings can only lower it
 //   WAFFLE_MIN_TEMPERATURE_FLOOR_C  lowest minimum Settings accepts
-// The ESP32 stops heating above WAFFLE_MAX_TEMPERATURE_C + 10 °C, whatever Settings say.
+// The ESP32 stops heating 10 °C above the maximum from Settings, so at most at WAFFLE_MAX_TEMPERATURE_C + 10 °C.
 #define WAFFLE_DEFAULT_TEMPERATURE_C 134 //134
 #define WAFFLE_MIN_TEMPERATURE_C 100     //100
 #define WAFFLE_MAX_TEMPERATURE_C 200     //200

@@ -77,7 +77,7 @@ void writeStatus(ChunkedOut &o, bool live) {
   o.raw(",\"lidOpenS\":").u32(!lidClosed && lidOpenStartMs ? (millis() - lidOpenStartMs) / 1000 : 0);
   o.raw(",\"safetyTrip\":").boolean(safetyTrip);
   if (!live) o.raw(",\"coilW\":").i32(coilW).raw(",\"adminUser\":").str(adminUser);
-  o.raw(",\"lastSync\":").u32(lastSyncEpoch).raw(",\"safeTemp\":").i32(safeTempC);
+  o.raw(",\"lastSync\":").u32(lastSyncEpoch).raw(",\"safeTemp\":").i32(safeTempC());
   if (!live) o.raw(",\"autoOffMin\":").i32(autoOffMin).raw(",\"lidInverted\":").boolean(lidSensorInverted);
   o.raw(",\"heaterOnS\":").u32((uint32_t)(heaterOnMs / 1000)).raw(",\"energyWh\":").f1(energyWh());
   o.raw(",\"cycleAvg\":");

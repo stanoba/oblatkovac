@@ -17,6 +17,11 @@ bool startRun();
 bool stopRun(const char *activity, int32_t value = 0);
 // The Nano link was lost: ends the run without a log entry.
 void abortRunNanoLost();
+// The set temperature is about to change. A setpoint raised above the plate's temperature means the plate is no
+// longer preheated, so the dashboard stops showing "ready" and the countdown waits until the new setpoint is reached.
+void noteTargetChange(int newTarget);
+// Ends a countdown or overtime without counting a wafer; the run goes on.
+void cancelBake();
 
 void updateBake();
 void completeBake();  // the lid opened during overtime: a wafer is done

@@ -45,7 +45,7 @@ See `Software/lib/README` for details about each bundled library.
 
 ## Development tips
 
-- Hardware logic switches in `Software_ESP32/include/shared_config.h`: `WAFFLE_LID_SENSOR_INVERTED` (reversed lid sensor) and `WAFFLE_WIFI_LED_ACTIVE_HIGH` (polarity of the blue Wi-Fi LED). Hold the encoder button for 3 s to show the ESP32 IP address on the OLED.
+- A reversed lid sensor is set with **Lid sensor inverted** on the ESP32's Settings page (it replaces the former `WAFFLE_LID_SENSOR_INVERTED`; if you had set that to 1, switch the setting on after updating). The polarity of the blue Wi-Fi LED is `WAFFLE_WIFI_LED_ACTIVE_HIGH` in `Software_ESP32/include/shared_config.h`. Hold the encoder button for 3 s to show the ESP32 IP address on the OLED.
 - If you change pin assignments, update `Software/src/pins.h` and rebuild for your target.
 - Use PlatformIO's verbose build (`pio run -v`) to see full compiler/linker output when troubleshooting.
 - To add a board environment, edit `platformio.ini` and add matching pin defines in the sketch as needed.

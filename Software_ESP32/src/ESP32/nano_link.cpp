@@ -142,7 +142,7 @@ static void parseEvent(char *&save) {
         newDuration >= WAFFLE_MIN_BAKE_TIME_S && newDuration <= WAFFLE_MAX_BAKE_TIME_S) {
       if (targetC != newTarget) {
         addActivity("target_changed", newTarget);
-        if (newTarget > targetC && tempC < newTarget) initialPreheatDone = false;
+        noteTargetChange(newTarget);
       }
       if (durationS != newDuration) addActivity("time_changed", newDuration);
       targetC = newTarget;
@@ -160,7 +160,7 @@ static void parseEvent(char *&save) {
         addActivity("time_changed", durationS);
       } else {
         const int nextTarget = constrain(targetC + delta, minTempC, maxTempC);
-        if (nextTarget > targetC && tempC < nextTarget) initialPreheatDone = false;
+        noteTargetChange(nextTarget);
         targetC = nextTarget;
         addActivity("target_changed", targetC);
       }
@@ -185,11 +185,17 @@ static void parseNano(char *line) {
     lastAckSeq = strtoul(seqStr, nullptr, 10);
     char *result = strtok_r(nullptr, ",", &save);
     lastAckOk = result && !strcmp(result, "OK");
-    if (!lastAckOk) {
-      Serial.printf("[ESP] Nano rejected command sequence %lu\n", (unsigned long)lastAckSeq);
-    } else {
-      lastNanoFrameMs = millis();
-      if (settingsSyncPending && lastAckSeq == settingsCommandSeq) settingsSyncPending = false;
+    if (!lastAckOk) Serial.printf("[ESP] Nano rejected command sequence %lu\n", (unsigned long)lastAckSeq);
+    else lastNanoFrameMs = millis();
+    // A SET is done once answered, also when rejected: repeating it would leave the link carrying nothing but SET,
+    // and without STATE the Nano drops the link. A rejection means the two firmwares disagree on the limits.
+    if (settingsSyncPending && lastAckSeq == settingsCommandSeq) {
+      settingsSyncPending = false;
+      if (!lastAckOk) {
+        Serial.printf("[ESP] Nano rejected the settings (target=%d C, duration=%d s); flash matching firmware to both boards\n",
+                      targetC, durationS);
+        addActivity("nano_rejected", targetC);
+      }
     }
     return;
   }

@@ -143,9 +143,9 @@ logout button.
 ### Dashboard
 
 - Main card: arc thermometer (±5 °C band around the setpoint; thin marks at the
-  minimum and maximum from Settings; red zone from the critical temperature,
-  `WAFFLE_MAX_TEMPERATURE_C` + 10, scale ends 10 °C above it, i.e. 0-220 °C now;
-  the scale follows the compiled values, not Settings, so it never shifts), bake
+  minimum and maximum from Settings; red zone from the critical temperature, the
+  maximum from Settings + 10 °C; the scale ends at `WAFFLE_MAX_TEMPERATURE_C` + 20,
+  i.e. 0-220 °C now, and follows the compiled value, not Settings, so it never shifts), bake
   timer with lid state, temperature/time steppers, two preset buttons and
   **Save** (floppy-disk icon) and **Start/Stop**. A preset button (thermometer
   icon) puts the stored temperature into the setpoint; like the steppers, the change
@@ -187,10 +187,12 @@ and the presets into it. They, the presets and the lid switch take effect at
 once, without a restart. If a plate cannot get as hot as 200 °C, lower the
 maximum (and with it preset 2) in Settings.
 
-The ESP32 also stops the run above `WAFFLE_MAX_TEMPERATURE_C` + 10 °C (210 °C
-with the current `shared_config.h`); this limit is not adjustable and does not
-follow the maximum in Settings. Auto-off and this limit are logged and are in
-addition to the Nano's own protections, not a replacement.
+The ESP32 also stops the run 10 °C above the maximum from Settings (so at most at
+`WAFFLE_MAX_TEMPERATURE_C` + 10 °C, 210 °C with the current `shared_config.h`).
+Lowering the maximum while the plate is hotter than the new limit therefore stops
+a running bake, and a run cannot start until the plate has cooled below it. Auto-off
+and this limit are logged and are in addition to the Nano's own protections, not a
+replacement.
 
 Translations are in `web/lang/`, one JSON file per language with the same keys.
 The default language is English; the choice is stored on the ESP32.
@@ -216,9 +218,10 @@ the web pages, the API, browser firmware upload and ArduinoOTA.
   network.
 
 Public even with login enabled: `/metrics`, `/api/version`, `/api/translations`,
-`/api/language` (including changing the language), the favicon, `/login` and
-`/logout`. While the setup network is active, `/wifi`, the network scan and saving
-Wi-Fi credentials are open too.
+reading `/api/language`, the favicon, `/login` and `/logout`. Changing the language
+needs a login; signed out, the language button switches only the open page. While
+the setup network is active, `/wifi`, the network scan, saving Wi-Fi credentials
+and changing the language are open too.
 
 ## Wi-Fi setup and device name
 

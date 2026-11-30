@@ -98,8 +98,10 @@ static void handleSaveWifi() {
   ESP.restart();
 }
 
+// Reading the language is open (the sign-in page needs it); saving it needs a login, except on the setup network.
 static void handleLanguage() {
   if (server.method() == HTTP_POST) {
+    if (!apMode && !authorized()) return;
     const String requested = server.arg("language");
     if (requested != "sk" && requested != "en") {
       server.send(400, "application/json", "{\"error\":\"Unsupported language\"}");
@@ -194,7 +196,10 @@ static void handleSet() {
     server.send(400, "text/plain", error);
     return;
   }
-  if (targetC != t) addActivity("target_changed", t);
+  if (targetC != t) {
+    addActivity("target_changed", t);
+    noteTargetChange(t);
+  }
   if (durationS != d) addActivity("time_changed", d);
   targetC = t;
   durationS = d;
@@ -323,6 +328,7 @@ static void handleSaveSettings() {
     // The set temperature moves into the new range; the Nano gets range and setting with the next SET.
     const int clamped = constrain(targetC, minTempC, maxTempC);
     if (clamped != targetC) {
+      noteTargetChange(clamped);
       targetC = clamped;
       prefs.putInt("target", targetC);
       addActivity("target_changed", targetC);
@@ -345,6 +351,9 @@ static void handleSaveSettings() {
     // Turn the known state round at once, so the next telemetry does not look like the lid moved.
     lidClosed = !lidClosed;
     lidOpenStartMs = lidClosed ? 0 : millis();
+    // A bake in progress was timed from the old reading: drop it uncounted. With the lid now open on a preheated
+    // plate the next pass arms a new one.
+    cancelBake();
   }
   if (netChanged) {
     deviceHostname = host;

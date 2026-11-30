@@ -400,7 +400,8 @@ if(darkQuery.addEventListener)darkQuery.addEventListener('change',applyTheme);
 function translate(){document.documentElement.lang=lang;$$('[data-i18n]').forEach(e=>{if(words[e.dataset.i18n]!=null)e.textContent=words[e.dataset.i18n]});$$('[data-title]').forEach(e=>{e.title=tr(e.dataset.title);e.setAttribute('aria-label',e.title)});$$('[data-eye]').forEach(labelEye);$('langBtn').textContent=lang.toUpperCase();$('password').placeholder=tr('passwordKeep');$('ssid').placeholder=tr('ssidPlaceholder');applyTheme();render();renderLog();draw()}
 async function loadWords(){const r=await fetch('/api/translations?lang='+lang,{cache:'no-cache'});words=await r.json();translate()}
 async function initLanguage(){try{const d=await(await fetch('/api/language',{cache:'no-store'})).json();lang=d.language==='sk'?'sk':'en';await loadWords()}catch(e){}}
-$('langBtn').onclick=async()=>{const next=lang==='sk'?'en':'sk';try{const r=await fetch('/api/language',{method:'POST',body:new URLSearchParams({language:next})});if(!r.ok)throw 0;lang=next;await loadWords()}catch(e){toast(tr('connectionError'),true)}};
+/* saving the language needs a login; signed out (sign-in page) it changes only on this page */
+$('langBtn').onclick=async()=>{const next=lang==='sk'?'en':'sk';try{const r=await fetch('/api/language',{method:'POST',body:new URLSearchParams({language:next})});if(!r.ok&&r.status!==401)throw 0;lang=next;await loadWords()}catch(e){toast(tr('connectionError'),true)}};
 
 /* password eyes */
 const EYE='<svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 21 21 3"/></svg>';
@@ -433,13 +434,14 @@ $('saveQuick').onclick=saveQuick;
 $$('[data-preset]').forEach(b=>b.onclick=()=>{if(!st||lost)return;const v=st[b.dataset.preset];if(!num(v))return;draft.target=v;dirty=true;render()});
 $('runBtn').onclick=async()=>{if(!st)return;try{await post('/api/control',{cmd:st.run?'STOP':'RUN'})}catch(e){toast(tr('commandFailed'),true)}refresh()};
 
-/* arc thermometer. The firmware reports the highest setpoint (maxTemp) and the critical temperature (safeTemp);
-   the red zone starts at the critical one and is as wide as the gap between the two, which is where the scale ends. */
+/* arc thermometer. The firmware reports the highest maximum Settings allow (maxTempLimit) and the critical temperature
+   (safeTemp, the maximum from Settings + 10 °C); the red zone starts at the critical one and the scale always ends
+   20 °C above maxTempLimit, so it does not change with Settings. */
 let gaugeCrit=190,gaugeEnd=200;
 const angle=t=>-105+Math.max(0,Math.min(gaugeEnd,t))/gaugeEnd*210;
 function polar(r,a){const x=(a-90)*Math.PI/180;return[(115+r*Math.cos(x)).toFixed(1),(96+r*Math.sin(x)).toFixed(1)]}
 function arc(a,b){return'M '+polar(78,a)+' A 78 78 0 '+(b-a>180?1:0)+' 1 '+polar(78,b)}
-function gauge(temp,target){$('gTrack').setAttribute('d',arc(-105,105));if(st){gaugeCrit=st.safeTemp;gaugeEnd=2*st.safeTemp-st.maxTempLimit}
+function gauge(temp,target){$('gTrack').setAttribute('d',arc(-105,105));if(st){gaugeCrit=st.safeTemp;gaugeEnd=st.maxTempLimit+20}
 /* the red zone starts square at the critical temperature; a short round-capped piece covers the track's rounded end.
    Both sit in one group with the opacity, so where they overlap the red does not get darker. */
 $('gDanger').setAttribute('d',arc(angle(gaugeCrit),105));$('gDangerEnd').setAttribute('d',arc(104.9,105));$('gEnd').textContent=gaugeEnd;
@@ -513,7 +515,7 @@ function renderDiag(){const d=st||{},none=lost||!st,na=v=>none?'N/A':v;
  +kv(tr('wifiSsid'),na(d.wifiSsid||'—'))+kv(tr('cpuLoadTemp'),na((num(d.cpuLoad)?Number(d.cpuLoad).toFixed(1)+'%':'—')+(num(d.chipTemp)?' / '+Number(d.chipTemp).toFixed(1)+' °C':'')))
  +kv(tr('encoderMode'),none||!d.nanoOnline?'N/A':d.encoderMode==='time'?tr('encoderModeTime'):d.encoderMode==='temperature'?tr('encoderModeTemp'):'—')+kv(tr('statusError'),status,cls)
  +kv(tr('resetReason'),na(d.resetReason||'—'))+kv(tr('chip'),na((d.chip||'ESP32-C3')+' ('+(d.cpuMhz||160)+' MHz)'))}
-function detail(a){const k={target_changed:'detail_temperature',temp_reached:'detail_temperature',overtemp_stop:'detail_temperature',time_changed:'detail_duration',timer_done:'detail_duration',lid_closed:'detail_open_duration',bake_complete:'detail_bake_duration'}[a.type];return k?' · '+fill(k,a.value):''}
+function detail(a){const k={target_changed:'detail_temperature',temp_reached:'detail_temperature',overtemp_stop:'detail_temperature',nano_rejected:'detail_temperature',time_changed:'detail_duration',timer_done:'detail_duration',lid_closed:'detail_open_duration',bake_complete:'detail_bake_duration'}[a.type];return k?' · '+fill(k,a.value):''}
 function renderLog(){$('log').innerHTML=log.length?log.slice().reverse().map(a=>'<div><time>'+(a.epoch?clock(a.epoch):'T+'+secs(a.sec))+'</time><b>'+esc(tr('evt_'+a.type)+detail(a))+'</b><small>'+(st?ago(st.uptime-a.sec):'')+'</small></div>').join(''):'<div><b>'+esc(tr('noActivities'))+'</b></div>'}
 
 /* chart: temperature, lid square wave, heating state band */
@@ -626,9 +628,10 @@ $('loginForm').onsubmit=async e=>{e.preventDefault();let key='';$('loginBtn').di
    downloaded again only when the device reports new entries (evRev). */
 function setLost(){lost=true;render()}
 async function refresh(){if(busy||uploading||(view!=='dashboard'&&view!=='settings'))return;busy=true;
- try{const d=await get('/api/status'+(loaded?'?live=1':''));fetchError='';fails=0;lost=false;
+ /* only a full answer may fill the form: saving clears `loaded` while a live request can still be on its way */
+ try{const live=loaded,d=await get('/api/status'+(live?'?live=1':''));fetchError='';fails=0;lost=false;
   /* a smaller uptime means the device restarted, so the old history no longer fits */
-  if(d.uptime<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0;evRev=-1}seenUp=d.uptime;st=d;populate(d);render();
+  if(d.uptime<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0;evRev=-1}seenUp=d.uptime;st=d;if(!live)populate(d);render();
   const now=Date.now();
   if(!histAt||now-histAt>=10000){const h=await get('/api/history?from='+lastPoint);for(const s of h.samples){samples.push(s);lastPoint=Math.max(lastPoint,s[0])}samples=samples.filter(s=>s[0]>=lastPoint-10800);histAt=now;chartMeta();draw();render()}
   if(!evAt||now-evAt>=5000){if(d.evRev==null||d.evRev!==evRev){const ev=await get('/api/events');log=ev.activities||[];heat=ev.heater||[];evRev=d.evRev}evAt=now;renderLog();draw()}

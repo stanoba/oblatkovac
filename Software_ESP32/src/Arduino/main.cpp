@@ -229,9 +229,21 @@ static void rejectCommand(const char *seq, const char *reason, const char *comma
   sendAck(seq, false);
 }
 
-// Reads the temperature range at the end of STATE and SET. False when it is missing or outside the compiled bounds.
+// Changes the set temperature. A setpoint raised above the plate's temperature beeps again once it is reached and
+// turns the RGB LED from green back to red, as the ESP32 drops its "preheated" state.
+static void setTarget(int newTarget) {
+  if (newTarget > targetC && !(temperatureC >= newTarget)) targetReachedBeeped = false;
+  targetC = newTarget;
+}
+
+// Reads the temperature range at the end of STATE and SET. Older ESP32 firmware sends none: the compiled defaults
+// apply, so the link keeps working until both boards are updated. False when it is outside the compiled bounds.
 static bool parseTempRange(const char *lo, const char *hi, int &minC, int &maxC) {
-  if (!lo || !hi) return false;
+  if (!lo || !hi) {
+    minC = min_temp;
+    maxC = max_temp;
+    return true;
+  }
   minC = atoi(lo);
   maxC = atoi(hi);
   return minC >= temp_floor && maxC <= max_temp && minC < maxC;
@@ -282,7 +294,7 @@ static void handleFrame(char *line) {
     }
     lastCommandSeq = incomingSeq; haveCommandSeq = true; lastHeartbeat = millis(); linkUp = true;
     limitMinC = newMin; limitMaxC = newMax;
-    targetC = newTarget; durationS = newDuration;
+    setTarget(newTarget); durationS = newDuration;
     encoderEditMode = 0; pendingEncSteps = 0;
     nanoLog.print(F("[Nano] Accepted web settings seq=")); nanoLog.print(incomingSeq);
     nanoLog.print(F(" target=")); nanoLog.print(targetC); nanoLog.print(F(" time=")); nanoLog.println(durationS);
@@ -297,14 +309,14 @@ static void handleFrame(char *line) {
   char *remaining = strtok_r(nullptr, ",", &save);
   char *overtime = strtok_r(nullptr, ",", &save);
   char *mode = strtok_r(nullptr, ",", &save);
-  char *ipField = strtok_r(nullptr, ",", &save);
+  char *ipField = strtok_r(nullptr, ",", &save);  // IP and range are optional: older ESP32 firmware leaves them out
   char *lo = strtok_r(nullptr, ",", &save);
   char *hi = strtok_r(nullptr, ",", &save);
-  if (!(t && d && run && count && remaining && overtime && mode && ipField && lo && hi)) { rejectCommand(seq, "missing_state_field"); return; }
+  if (!(t && d && run && count && remaining && overtime && mode)) { rejectCommand(seq, "missing_state_field"); return; }
   int newMin = 0, newMax = 0;
   if (!parseTempRange(lo, hi, newMin, newMax)) { rejectCommand(seq, "value_out_of_range", cmd); return; }
   limitMinC = newMin; limitMaxC = newMax;
-  targetC = constrain(targetC, limitMinC, limitMaxC);  // keeps a value being edited on the encoder inside the range
+  setTarget(constrain(targetC, limitMinC, limitMaxC));  // keeps a value being edited on the encoder inside the range
   int newTarget = atoi(t), newDuration = atoi(d);
   if (newTarget < limitMinC || newTarget > limitMaxC || newDuration < min_time || newDuration > max_time) {
     nanoLog.print(F("[Nano] Warning: state target/time out of range: target=")); nanoLog.print(newTarget);
@@ -319,7 +331,7 @@ static void handleFrame(char *line) {
 #endif
   // Only overwrite target/duration from ESP32 when encoder is idle (not while user is editing)
   if (encoderEditMode == 0 && pendingEncSteps == 0) {
-    targetC = newTarget; durationS = newDuration;
+    setTarget(newTarget); durationS = newDuration;
   }
   bool requested = atoi(run) != 0;
   if (!requested) runInterlockLatch = false;
@@ -328,8 +340,8 @@ static void handleFrame(char *line) {
   displayCount = strtoul(count, nullptr, 10);
   displayRemaining = strtoul(remaining, nullptr, 10);
   displayOvertime = strtoul(overtime, nullptr, 10);
-  espIpIsAp = ipField[0] == 'P';  // 'P' = setup network, never a hex digit
-  espIp = strtoul(ipField + (espIpIsAp ? 1 : 0), nullptr, 16);
+  espIpIsAp = ipField && ipField[0] == 'P';  // 'P' = setup network, never a hex digit
+  espIp = ipField ? strtoul(ipField + (espIpIsAp ? 1 : 0), nullptr, 16) : 0;
   uint8_t previousDisplayMode = displayMode;
   displayMode = (uint8_t)atoi(mode);
 #if WAFFLE_DEBUG_TIMING
@@ -392,7 +404,7 @@ static void pollEncoder(uint32_t now) {
     if (encoderEditMode != 0) encoderIdleMs = now;
     if (encoderEditMode == 1) {
       // Edit temperature locally; send delta to ESP32
-      targetC = constrain(targetC + 1, limitMinC, limitMaxC);
+      setTarget(constrain(targetC + 1, limitMinC, limitMaxC));
       pendingEncSteps += 1;
       displayNeedsUpdate = true;
     } else if (encoderEditMode == 2) {

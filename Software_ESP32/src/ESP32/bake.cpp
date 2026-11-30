@@ -38,6 +38,18 @@ bool stopRun(const char *activity, int32_t value) {
   return true;
 }
 
+// Called before targetC changes. Unknown temperature counts as below the new setpoint.
+void noteTargetChange(int newTarget) {
+  if (newTarget > targetC && !(tempC >= newTarget)) initialPreheatDone = false;
+}
+
+void cancelBake() {
+  bakeState = 0;
+  bakeElapsedS = 0;
+  overtimeS = 0;
+  bakeArmed = false;
+}
+
 void abortRunNanoLost() {
   runEnabled = false;
   bakeState = 0;
@@ -126,7 +138,7 @@ void updateGuards() {
     safetyTrip = false;
     lastLidActivityMs = now;
   }
-  if (runEnabled && !isnan(tempC) && tempC >= safeTempC) {
+  if (runEnabled && !isnan(tempC) && tempC >= safeTempC()) {
     safetyTrip = true;
     stopForSafety("overtemp_stop", (int32_t)lroundf(tempC));
   } else if (runEnabled && autoOffMin > 0 && now - lastLidActivityMs >= (uint32_t)autoOffMin * 60000UL) {

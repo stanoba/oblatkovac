@@ -15,8 +15,8 @@ extern int minTempC, maxTempC;
 // The two preset buttons on the dashboard (Settings page); always inside the temperature range.
 extern int preset1C, preset2C;
 extern bool lidSensorInverted;  // the lid contact reads the other way round; applied to the Nano's telemetry
-// Not adjustable: heating stops this far above the compiled ceiling, whatever the Settings maximum is.
-constexpr int safeTempC = WAFFLE_MAX_TEMPERATURE_C + 10;
+// The ESP32 stops a run 10 °C above the maximum from Settings (at most WAFFLE_MAX_TEMPERATURE_C + 10).
+inline int safeTempC() { return maxTempC + 10; }
 
 extern String activeLanguage, deviceHostname;
 extern bool staticIpEnabled;
