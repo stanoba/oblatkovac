@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">
 <title>Oblátkovač</title>
 <style>
-:root{color-scheme:light;--navy:#171c61;--page:#f1f5f9;--surface:#fff;--subtle:#f8fafc;--input:#f1f5f9;--track:#e2e8f0;--line:#e2e8f0;--line2:#cbd5e1;--text:#0f172a;--muted:#64748b;--faint:#94a3b8;--primary:#0e7490;--primary-soft:#ecfeff;--on-primary:#fff;--ready:#059669;--ready-soft:#ecfdf5;--bake:#d97706;--bake-soft:#fffbeb;--danger:#dc2626;--danger-soft:#fef2f2;--blue:#2563eb;--blue-soft:#eff6ff;--hot:#c2410c;--shadow:0 1px 2px #0f172a0d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root{color-scheme:light;--navy:#171c61;--page:#f1f5f9;--surface:#fff;--subtle:#f8fafc;--input:#f1f5f9;--track:#e2e8f0;--line:#e2e8f0;--line2:#cbd5e1;--text:#0f172a;--muted:#64748b;--faint:#94a3b8;--primary:#0e7490;--primary-soft:#ecfeff;--on-primary:#fff;--ready:#059669;--ready-soft:#ecfdf5;--bake:#d97706;--bake-soft:#fffbeb;--danger:#dc2626;--danger-soft:#fef2f2;--blue:#2563eb;--blue-soft:#eff6ff;--hot:#c2410c;--shadow:0 1px 2px #0f172a0d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--num:Consolas,'Cascadia Mono',ui-monospace,Menlo,'Courier New',monospace}
 [data-theme=dark]{color-scheme:dark;--navy:#f8fafc;--page:#0b1120;--surface:#111827;--subtle:#1e293b;--input:#1e293b;--track:#1e293b;--line:#263244;--line2:#334155;--text:#f8fafc;--muted:#94a3b8;--faint:#64748b;--primary:#22d3ee;--primary-soft:#22d3ee1f;--on-primary:#0b1120;--ready:#10b981;--ready-soft:#10b98124;--bake:#f59e0b;--bake-soft:#f59e0b24;--danger:#ef4444;--danger-soft:#ef444426;--blue:#60a5fa;--blue-soft:#60a5fa24;--hot:#f97316;--shadow:0 1px 3px #00000059}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;background:var(--page);color:var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
@@ -67,7 +67,8 @@ button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .timerzone{padding:0 20px;border-left:1px solid var(--line);border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;gap:10px;align-self:stretch}
 .label{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .timerrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.big{font-size:46px;font-weight:800;line-height:1;white-space:nowrap}
+.big{font:700 46px/1 var(--num);letter-spacing:-.02em;color:var(--navy);white-space:nowrap}
+.big .unit{font-size:.5em}
 .meta{text-align:right;font-size:14px;font-weight:600;color:var(--muted)}
 .progress{height:12px;background:var(--input);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
 .progress i{display:block;height:100%;width:0;border-radius:999px;background:var(--accent);transition:width .3s}
@@ -79,7 +80,7 @@ button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .btnrow .btn{flex:1}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 14px;box-shadow:var(--shadow);min-width:0}
-.kpi b{display:block;font:700 34px/1.2 Consolas,'Cascadia Mono',ui-monospace,Menlo,'Courier New',monospace;letter-spacing:-.02em;color:var(--navy);margin-top:4px;white-space:nowrap}
+.kpi b{display:block;font:700 34px/1.2 var(--num);letter-spacing:-.02em;color:var(--navy);margin-top:4px;white-space:nowrap}
 .unit{font-style:normal;font-size:17px;font-weight:600;color:var(--muted);margin-left:5px;letter-spacing:0}
 .kpi small{display:block;font-size:11px;color:var(--faint);margin-top:2px}
 .kpi b.dev{font-size:21px;line-height:41px;white-space:normal;letter-spacing:-.04em}
@@ -202,7 +203,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
         <line id="gMax" stroke="var(--muted)" stroke-width="2"/>
         <line id="gTick" stroke="var(--text)" stroke-width="3.5" stroke-linecap="round"/>
         <text id="gTarget"></text>
-        <text id="gTemp" x="115" y="98" style="font:800 35px -apple-system,'Segoe UI',sans-serif;fill:var(--text)">—</text>
+        <text id="gTemp" x="115" y="98" style="font:700 35px var(--num);letter-spacing:-.02em;fill:var(--navy)">—</text>
         <text x="115" y="117" style="font-size:13px">°C</text>
         <text x="40" y="139">0</text><text id="gEnd" x="190" y="139"></text>
       </svg>
@@ -441,6 +442,10 @@ let gaugeCrit=190,gaugeEnd=200;
 const angle=t=>-105+Math.max(0,Math.min(gaugeEnd,t))/gaugeEnd*210;
 function polar(r,a){const x=(a-90)*Math.PI/180;return[(115+r*Math.cos(x)).toFixed(1),(96+r*Math.sin(x)).toFixed(1)]}
 function arc(a,b){return'M '+polar(78,a)+' A 78 78 0 '+(b-a>180?1:0)+' 1 '+polar(78,b)}
+/* the target label sits inside the arc; further than 50° from the top it would come close to the large temperature
+   (it touches from about 62°), so there it moves outside the arc, beyond the tick's end (r 90). Its distance grows with
+   its half width (about 3.1 per digit) where the text lies across the radius and with its half height (4) at the top. */
+function labelRadius(a,text){if(Math.abs(a)<=50)return 53;const r=a*Math.PI/180;return 93+3.1*String(text).length*Math.abs(Math.sin(r))+4*Math.abs(Math.cos(r))}
 function gauge(temp,target){$('gTrack').setAttribute('d',arc(-105,105));if(st){gaugeCrit=st.safeTemp;gaugeEnd=st.maxTempLimit+20}
 /* the red zone starts square at the critical temperature; a short round-capped piece covers the track's rounded end.
    Both sit in one group with the opacity, so where they overlap the red does not get darker. */
@@ -448,8 +453,8 @@ $('gDanger').setAttribute('d',arc(angle(gaugeCrit),105));$('gDangerEnd').setAttr
 /* thin marks across the arc at the minimum and maximum from Settings */
 for(const[id,v]of[['gMin',!lost&&st?st.minTemp:null],['gMax',!lost&&st?st.maxTemp:null]]){const e=$(id),ok=num(v);e.style.display=ok?'':'none';if(ok){const a=angle(v),p=polar(70,a),q=polar(86,a);e.setAttribute('x1',p[0]);e.setAttribute('y1',p[1]);e.setAttribute('x2',q[0]);e.setAttribute('y2',q[1])}}
 const has=num(target);for(const id of['gBand','gTick','gTarget'])$(id).style.display=has?'':'none';
-if(has){$('gBand').setAttribute('d',arc(angle(target-5),angle(+target+5)));const a=angle(target),p=polar(66,a),q=polar(90,a),l=polar(53,a),k=$('gTick');k.setAttribute('x1',p[0]);k.setAttribute('y1',p[1]);k.setAttribute('x2',q[0]);k.setAttribute('y2',q[1]);$('gTarget').setAttribute('x',l[0]);$('gTarget').setAttribute('y',+l[1]+4);$('gTarget').textContent=target}
-const ok=num(temp);$('gArc').style.display=ok?'':'none';if(ok)$('gArc').setAttribute('d',arc(-105,Math.max(-103,angle(temp))));$('gTemp').textContent=ok?Number(temp).toFixed(1):'N/A';$('gTemp').style.fill=ok?'var(--text)':'var(--faint)'}
+if(has){$('gBand').setAttribute('d',arc(angle(target-5),angle(+target+5)));const a=angle(target),p=polar(66,a),q=polar(90,a),l=polar(labelRadius(a,target),a),k=$('gTick');k.setAttribute('x1',p[0]);k.setAttribute('y1',p[1]);k.setAttribute('x2',q[0]);k.setAttribute('y2',q[1]);$('gTarget').setAttribute('x',l[0]);$('gTarget').setAttribute('y',+l[1]+4);$('gTarget').textContent=target}
+const ok=num(temp);$('gArc').style.display=ok?'':'none';if(ok)$('gArc').setAttribute('d',arc(-105,Math.max(-103,angle(temp))));$('gTemp').textContent=ok?Number(temp).toFixed(1):'N/A';$('gTemp').style.fill=ok?'var(--navy)':'var(--faint)'}
 
 /* dashboard rendering. lost: ESP32 does not answer. nanoOff: it answers, but has no Nano data. */
 function setNA(id,na,html){const e=$(id);e.classList.toggle('na',na);if(na)e.textContent='N/A';else e.innerHTML=html}
@@ -477,13 +482,14 @@ function render(){
  let timer='N/A',of='',sub='',pct=0;
  if(!off){
   of=fill('ofSeconds',d.duration);
-  if(state==='baking'){timer=d.remaining+' s';pct=Math.round(100*d.remaining/d.duration);of+=' ('+pct+' %)';sub=tr('remainingToEnd')}
-  else if(state==='done'){timer='+'+d.overtime+' s';pct=100;sub=tr('wafersDone')}
-  else if(state==='ready'){timer=d.duration+' s';pct=100;sub=tr(d.lidClosed?'readyClosed':'readyPour')}
-  else if(state==='heating'){pct=num(d.temp)?Math.min(100,Math.round(100*d.temp/d.target)):0;timer=pct+' %';sub=fill('heatingTo',d.target)}
-  else{timer=d.duration+' s';sub=tr(state==='alarm'?(d.fault?'sensorFaultErr':'hero_overtemp'):'idleHint')}
+  if(state==='baking'){timer=big(+d.remaining,'s');pct=Math.round(100*d.remaining/d.duration);of+=' ('+pct+' %)';sub=tr('remainingToEnd')}
+  else if(state==='done'){timer=big('+'+(+d.overtime),'s');pct=100;sub=tr('wafersDone')}
+  else if(state==='ready'){timer=big(+d.duration,'s');pct=100;sub=tr(d.lidClosed?'readyClosed':'readyPour')}
+  else if(state==='heating'){pct=num(d.temp)?Math.min(100,Math.round(100*d.temp/d.target)):0;timer=big(pct,'%');sub=fill('heatingTo',d.target)}
+  else{timer=big(+d.duration,'s');sub=tr(state==='alarm'?(d.fault?'sensorFaultErr':'hero_overtemp'):'idleHint')}
  }else sub=tr(lost?'offlineDevice':'offlineNano');
- $('timer').textContent=timer;$('timer').classList.toggle('na',off);$('timerOf').textContent=of;$('timerSub').textContent=sub;$('progress').style.width=pct+'%';$('progress').style.setProperty('--track-w',$('progress').parentNode.clientWidth+'px');
+ /* the value as on the cards: number with a small grey unit (numbers only, so innerHTML is safe) */
+ $('timer').innerHTML=timer;$('timer').classList.toggle('na',off);$('timerOf').textContent=of;$('timerSub').textContent=sub;$('progress').style.width=pct+'%';$('progress').style.setProperty('--track-w',$('progress').parentNode.clientWidth+'px');
  const none=lost||!d;
  setNA('kCount',none,none?'':big(d.count,tr('pcs')));
  setNA('kRate',none,none||!num(d.rate)?'—':big(Math.round(d.rate),'/h'));
