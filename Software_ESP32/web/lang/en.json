@@ -44,9 +44,11 @@
   "agoFmt":"{value} ago","securityTitle":"Web and OTA security","passwordKeep":"Empty = keep the current one","currentVersion":"Current version",
   "dropFile":"Click or drop a .bin file","otaMax":"At most 1.9 MB","heatTitle":"Heating and protection","coilPower":"Heater power (W)",
   "autoOff":"Auto-off (min)",
-  "autoOffHint":"without lid movement, 0 = off","safetyNote":"The ESP32 stops heating above {value} °C (maximum temperature + 10 °C). The Nano keeps its own protections.","savedNvs":"Changes are stored on the ESP32.","connectedTo":"Connected to",
+  "autoOffHint":"without lid movement, 0 = off","safetyNote":"The ESP32 stops heating above {value} °C (highest allowed maximum + 10 °C). The Nano keeps its own protections.","savedNvs":"Changes are stored on the ESP32.","connectedTo":"Connected to",
   "wifiAvailable":"Available Wi-Fi networks (2.4 GHz)","wifiPick":"Pick a network or type its name","back":"Back","scanShort":"Scan",
   "connectedNow":"Connected now","secured":"Secured","openNet":"Open network","evt_overtemp_stop":"Stopped: max. temperature exceeded",
   "evt_auto_off":"Heating switched off automatically","err_invalid_heater_settings":"Invalid heater values (power 50–5000 W, auto-off 0–240 min).",
-  "err_invalid_username":"Invalid user name (3–32 characters: letters, digits, . _ -)."
+  "err_invalid_username":"Invalid user name (3–32 characters: letters, digits, . _ -).",
+  "minTempSetting":"Minimum temperature (°C)","maxTempSetting":"Maximum temperature (°C)","tempRangeHint":"Allowed range {min}–{max} °C","lidInverted":"Lid sensor inverted","lidInvertedHint":"Turn on if the lid shows as open while it is closed","err_invalid_temperature_range":"Invalid temperature range: the minimum must be lower than the maximum, both within the allowed range.",
+  "preset1Setting":"Preset 1 (°C)","preset2Setting":"Preset 2 (°C)","preset2Hint":"e.g. burning in the plates","presetTitle":"Set {value} °C, confirm with Save","err_invalid_preset":"Presets must lie between the minimum and maximum temperature."
 }

@@ -9,7 +9,13 @@ extern Preferences prefs;
 
 extern int targetC, durationS;  // bake settings, also shown and edited on the Nano
 extern int coilW, autoOffMin;   // heater power for the energy estimate; auto-off without lid movement (0 = off)
-// Not adjustable: heating stops this far above the highest settable temperature.
+// Range of the set temperature (Settings page). The minimum can go down to WAFFLE_MIN_TEMPERATURE_FLOOR_C, the maximum
+// up to WAFFLE_MAX_TEMPERATURE_C; the Nano receives the range with every STATE and SET.
+extern int minTempC, maxTempC;
+// The two preset buttons on the dashboard (Settings page); always inside the temperature range.
+extern int preset1C, preset2C;
+extern bool lidSensorInverted;  // the lid contact reads the other way round; applied to the Nano's telemetry
+// Not adjustable: heating stops this far above the compiled ceiling, whatever the Settings maximum is.
 constexpr int safeTempC = WAFFLE_MAX_TEMPERATURE_C + 10;
 
 extern String activeLanguage, deviceHostname;
@@ -37,5 +43,6 @@ String prefString(const char *key, const String &def);
 bool validHostname(String host);
 bool validUsername(const String &name);
 bool validTimezone(const String &zone);
+bool validTemperatureRange(int lo, int hi);  // floor <= lo < hi <= ceiling
 const char *timezoneRule(const String &zone);  // POSIX TZ rule; UTC for an unknown zone
 String macSuffix();                            // last two MAC octets as four lower-case hex digits

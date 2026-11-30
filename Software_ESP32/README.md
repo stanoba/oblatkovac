@@ -142,11 +142,15 @@ logout button.
 
 ### Dashboard
 
-- Main card: arc thermometer (±5 °C band around the setpoint; red zone from the
-  critical temperature, `WAFFLE_MAX_TEMPERATURE_C` + 10, scale ends 10 °C above
-  it, i.e. 0-200 °C now), bake
-  timer with lid state, and temperature/time steppers with **Save** and
-  **Start/Stop**.
+- Main card: arc thermometer (±5 °C band around the setpoint; thin marks at the
+  minimum and maximum from Settings; red zone from the critical temperature,
+  `WAFFLE_MAX_TEMPERATURE_C` + 10, scale ends 10 °C above it, i.e. 0-220 °C now;
+  the scale follows the compiled values, not Settings, so it never shifts), bake
+  timer with lid state, temperature/time steppers, two preset buttons and
+  **Save** (floppy-disk icon) and **Start/Stop**. A preset button (thermometer
+  icon) puts the stored temperature into the setpoint; like the steppers, the change
+  takes effect only after **Save**, so a stray tap changes nothing. By default
+  134 °C for baking and 200 °C for burning in the plates.
 - Six cards, in this order: wafers, estimate per hour, average bake, average
   lid-open time, temperature overshoot/undershoot within the chart range
   (computed in the browser, counted once the setpoint has been reached) and, last,
@@ -171,11 +175,22 @@ restarts only if the network, login or password changed.
 |---|---|---|
 | Heater power | 800 W | 50-5000 W |
 | Auto-off without lid movement | 30 min | 0-240 min, 0 = off |
+| Minimum temperature | 100 °C (`WAFFLE_MIN_TEMPERATURE_C`) | from 19 °C (`WAFFLE_MIN_TEMPERATURE_FLOOR_C`), below the maximum |
+| Maximum temperature | 200 °C (`WAFFLE_MAX_TEMPERATURE_C`) | above the minimum, up to 200 °C: Settings can only lower it |
+| Preset 1 | 134 °C (`WAFFLE_PRESET1_TEMPERATURE_C`) | between the minimum and maximum |
+| Preset 2 | 200 °C (`WAFFLE_PRESET2_TEMPERATURE_C`), e.g. burning in the plates | between the minimum and maximum |
+| Lid sensor inverted | off | on when the lid shows as open while it is closed |
 
-The ESP32 also stops the run above `WAFFLE_MAX_TEMPERATURE_C` + 10 °C (190 °C
-with the current `shared_config.h`); this limit is not adjustable. Auto-off and
-this limit are logged and are in addition to the Nano's own protections, not a
-replacement.
+The minimum and maximum bound the set temperature on the web, on the Nano's
+encoder and in the Nano's own checks; a narrower range moves the set temperature
+and the presets into it. They, the presets and the lid switch take effect at
+once, without a restart. If a plate cannot get as hot as 200 °C, lower the
+maximum (and with it preset 2) in Settings.
+
+The ESP32 also stops the run above `WAFFLE_MAX_TEMPERATURE_C` + 10 °C (210 °C
+with the current `shared_config.h`); this limit is not adjustable and does not
+follow the maximum in Settings. Auto-off and this limit are logged and are in
+addition to the Nano's own protections, not a replacement.
 
 Translations are in `web/lang/`, one JSON file per language with the same keys.
 The default language is English; the choice is stored on the ESP32.
@@ -295,21 +310,27 @@ installation so the ESP32 can import its EEPROM settings.
 
 | Setting | Value |
 |---|---|
-| Temperature default / range | 134 °C, 100–180 °C |
+| `WAFFLE_DEFAULT_TEMPERATURE_C` | 134 °C, the set temperature on a fresh device |
+| `WAFFLE_MIN_TEMPERATURE_C` | 100 °C, default minimum (adjustable in Settings) |
+| `WAFFLE_MAX_TEMPERATURE_C` | 200 °C, default maximum and its ceiling: Settings can only lower it |
+| `WAFFLE_PRESET1_TEMPERATURE_C`, `WAFFLE_PRESET2_TEMPERATURE_C` | 134 °C (the default temperature) and 200 °C, defaults of the two preset buttons |
+| `WAFFLE_MIN_TEMPERATURE_FLOOR_C` | 19 °C, the lowest minimum Settings accept |
 | Bake time default / range | 30 s, 10–90 s |
 | `WAFFLE_ENCODER_EDIT_TIMEOUT_MS` | 10 000 ms |
 | `WAFFLE_BUZZER_BEEP_MS` | 1 000 ms |
 | `WAFFLE_DEBUG` | 0 (see logging) |
 | `WAFFLE_DEBUG_TIMING` | 0 (see logging) |
 | `WAFFLE_NANO_LOG` | 1 (Nano status messages on USB; see logging) |
-| `WAFFLE_LID_SENSOR_INVERTED` | 0 (HIGH on the Nano's pin 6 = lid closed). Set to 1 if the lid shows as open while it is closed |
 | `WAFFLE_WIFI_LED_ACTIVE_HIGH` | 0 (LOW switches the blue Wi-Fi LED on GPIO8 on, as on the ESP32-C3 SuperMini; environment `esp32c3` only). Set to 1 for an active-high LED |
 | `WAFFLE_RGB_LED_BRIGHTNESS` | 10 (percent; the RGB LED of the SuperMini Plus, environment `esp32c3_plus`) |
 | `WAFFLE_BOARD_SUPERMINI_PLUS` | set by the PlatformIO environment, do not edit |
 
 - ESP32 NVS stores Wi-Fi credentials, set temperature and time, language, network
-  and time settings, the login switch and the password, heater power, auto-off time and
-  the admin user name.
+  and time settings, the login switch and the password, heater power, auto-off time,
+  the temperature range, the two presets, the lid sensor switch and the admin user name.
+- A build checks that the temperature values in `shared_config.h` fit together
+  (floor ≤ minimum < maximum ≤ 240 °C, default temperature inside the range,
+  presets between the floor and the maximum).
 - On first start without saved settings, the ESP32 imports temperature and time
   from the Nano's EEPROM; afterwards the ESP32 is authoritative.
 - Kept only in ESP32 RAM and lost on restart or OTA update: the completed-bake
@@ -345,7 +366,9 @@ POST bodies are `application/x-www-form-urlencoded`, except the firmware upload.
 | `GET /favicon.svg`, `/favicon.ico` | Icon | public |
 
 Status, history, events and metrics are sent in chunks from a small buffer, so a
-long answer never needs one large block of RAM. Besides the dashboard values,
+long answer never needs one large block of RAM. `minTemp` and `maxTemp` in
+`/api/status` are the range from Settings, `minTempFloor` and `maxTempLimit` its
+compiled bounds, `preset1` and `preset2` the preset temperatures. Besides the dashboard values,
 `/api/status` reports `evRev` (grows with every new activity or heater event),
 `maxLoopMs` (the longest main-loop pass since boot) and `slowLoops` (passes of
 1 s or more). `/metrics` has the last two as `esp32_loop_max_ms` and
@@ -365,14 +388,18 @@ ESP32 → Nano:
 
 ```
 CMD,seq,HELLO
-CMD,seq,SET,target,duration
-CMD,seq,STATE,target,duration,run,count,remaining,overtime,mode,ip
+CMD,seq,SET,target,duration,minTemp,maxTemp
+CMD,seq,STATE,target,duration,run,count,remaining,overtime,mode,ip,minTemp,maxTemp
 ```
 
 - `mode`: 0 idle, 1 countdown, 2 overtime.
 - `ip`: eight hex digits, first octet first (`C0A80164` = 192.168.1.100),
-  prefixed with `P` for the setup network, or `0` when there is no address. A Nano
-  that does not know this field ignores it.
+  prefixed with `P` for the setup network, or `0` when there is no address.
+- `minTemp`, `maxTemp`: the range of the set temperature from Settings. The Nano
+  uses it for its checks and the encoder, and rejects a command whose range lies
+  outside `WAFFLE_MIN_TEMPERATURE_FLOOR_C`..`WAFFLE_MAX_TEMPERATURE_C`. Until the
+  first command it uses `WAFFLE_MIN_TEMPERATURE_C`..`WAFFLE_MAX_TEMPERATURE_C`.
+  All fields are required, so flash both boards together.
 
 `STATE` is sent every 500 ms, and earlier (at least 200 ms after the previous
 message) when the lid moves or the countdown value changes. After boot or a lost
@@ -389,6 +416,8 @@ EV,seq,SET,target,duration
 ```
 
 - `temperature` has one decimal; `-1.0` means no valid reading.
+- `lidClosed`: the lid contact as wired (HIGH on pin 6 = 1). The ESP32 turns it
+  round when "Lid sensor inverted" is on in Settings.
 - `editMode`: 0 not editing, 1 temperature, 2 time.
 
 The Nano answers every command with `ACK`, pending events and `IO`. It also sends
@@ -423,6 +452,7 @@ nothing on USB.
 | `ESP32 OFFLINE` on the OLED or Nano shown offline on the web | Wiring and level shifter, common ground, both boards flashed |
 | `TEMP SENSOR DISCONNECTED` | Thermistor and its connector |
 | Countdown does not start | The set temperature must be reached and the lid closed during a run |
+| The lid shows as open while it is closed | Settings: switch on "Lid sensor inverted" |
 | Web page not found by name | Hold the encoder button for 3 s to read the IP address |
 | A run stops by itself and the Nano shows offline for a moment | `maxLoopMs` and `slowLoops` in `/api/status`: after 2 s without a message the Nano drops the link, so a main-loop pass close to that means the ESP32 was busy too long |
 | Forgotten password | Erasing the ESP32 flash removes all stored settings (`pio run -e esp32c3 -t erase`), then upload again |

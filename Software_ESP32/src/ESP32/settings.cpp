@@ -4,6 +4,9 @@ Preferences prefs;
 
 int targetC = WAFFLE_DEFAULT_TEMPERATURE_C, durationS = WAFFLE_DEFAULT_BAKE_TIME_S;
 int coilW = 800, autoOffMin = 30;
+int minTempC = WAFFLE_MIN_TEMPERATURE_C, maxTempC = WAFFLE_MAX_TEMPERATURE_C;
+int preset1C = WAFFLE_PRESET1_TEMPERATURE_C, preset2C = WAFFLE_PRESET2_TEMPERATURE_C;
+bool lidSensorInverted = false;
 String activeLanguage = "en";
 String deviceHostname = "oblatkovac";
 bool staticIpEnabled = false;
@@ -78,6 +81,8 @@ bool validTimezone(const String &zone) {
   return false;
 }
 
+bool validTemperatureRange(int lo, int hi) { return lo >= WAFFLE_MIN_TEMPERATURE_FLOOR_C && hi <= WAFFLE_MAX_TEMPERATURE_C && lo < hi; }
+
 const char *timezoneRule(const String &zone) {
   for (const TimeZoneRule &z : kTimeZones)
     if (zone == z.name) return z.rule;
@@ -101,10 +106,19 @@ void loadSettings() {
   timezoneName = prefString("timezone", "Europe/Bratislava");
   timeFormat = prefString("timeFormat", "24");
   if (timeFormat != "12") timeFormat = "24";
+  minTempC = prefs.getInt("minTemp", WAFFLE_MIN_TEMPERATURE_C);
+  maxTempC = prefs.getInt("maxTemp", WAFFLE_MAX_TEMPERATURE_C);
+  if (!validTemperatureRange(minTempC, maxTempC)) {
+    minTempC = WAFFLE_MIN_TEMPERATURE_C;
+    maxTempC = WAFFLE_MAX_TEMPERATURE_C;
+  }
+  preset1C = constrain(prefs.getInt("preset1", WAFFLE_PRESET1_TEMPERATURE_C), minTempC, maxTempC);
+  preset2C = constrain(prefs.getInt("preset2", WAFFLE_PRESET2_TEMPERATURE_C), minTempC, maxTempC);
+  lidSensorInverted = prefs.getBool("lidInverted", false);
   importTargetPending = !prefs.isKey("target");
   importDurationPending = !prefs.isKey("duration");
   targetC = prefs.getInt("target", WAFFLE_DEFAULT_TEMPERATURE_C);
-  if (targetC < WAFFLE_MIN_TEMPERATURE_C || targetC > WAFFLE_MAX_TEMPERATURE_C) targetC = WAFFLE_DEFAULT_TEMPERATURE_C;
+  if (targetC < minTempC || targetC > maxTempC) targetC = constrain(WAFFLE_DEFAULT_TEMPERATURE_C, minTempC, maxTempC);
   durationS = prefs.getInt("duration", WAFFLE_DEFAULT_BAKE_TIME_S);
   if (durationS < WAFFLE_MIN_BAKE_TIME_S || durationS > WAFFLE_MAX_BAKE_TIME_S) durationS = WAFFLE_DEFAULT_BAKE_TIME_S;
   coilW = constrain(prefs.getInt("coilW", 800), 50, 5000);

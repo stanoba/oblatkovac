@@ -37,7 +37,10 @@ void writeStatus(ChunkedOut &o, bool live) {
 
   o.raw("{\"temp\":").f1OrNull(tempC);
   o.raw(",\"target\":").i32(targetC).raw(",\"duration\":").i32(durationS);
-  o.raw(",\"minTemp\":").i32(WAFFLE_MIN_TEMPERATURE_C).raw(",\"maxTemp\":").i32(WAFFLE_MAX_TEMPERATURE_C);
+  // minTemp/maxTemp: the range from Settings; minTempFloor/maxTempLimit: the compiled bounds of that range.
+  o.raw(",\"minTemp\":").i32(minTempC).raw(",\"maxTemp\":").i32(maxTempC);
+  o.raw(",\"minTempFloor\":").i32(WAFFLE_MIN_TEMPERATURE_FLOOR_C).raw(",\"maxTempLimit\":").i32(WAFFLE_MAX_TEMPERATURE_C);
+  o.raw(",\"preset1\":").i32(preset1C).raw(",\"preset2\":").i32(preset2C);
   o.raw(",\"minTime\":").i32(WAFFLE_MIN_BAKE_TIME_S).raw(",\"maxTime\":").i32(WAFFLE_MAX_BAKE_TIME_S);
   if (!live) {
     o.raw(",\"auth\":").boolean(authEnabled).raw(",\"ntpEnabled\":").boolean(ntpEnabled);
@@ -75,7 +78,7 @@ void writeStatus(ChunkedOut &o, bool live) {
   o.raw(",\"safetyTrip\":").boolean(safetyTrip);
   if (!live) o.raw(",\"coilW\":").i32(coilW).raw(",\"adminUser\":").str(adminUser);
   o.raw(",\"lastSync\":").u32(lastSyncEpoch).raw(",\"safeTemp\":").i32(safeTempC);
-  if (!live) o.raw(",\"autoOffMin\":").i32(autoOffMin);
+  if (!live) o.raw(",\"autoOffMin\":").i32(autoOffMin).raw(",\"lidInverted\":").boolean(lidSensorInverted);
   o.raw(",\"heaterOnS\":").u32((uint32_t)(heaterOnMs / 1000)).raw(",\"energyWh\":").f1(energyWh());
   o.raw(",\"cycleAvg\":");
   if (cycleN) o.f1((float)cycleSum / cycleN); else o.raw("null");

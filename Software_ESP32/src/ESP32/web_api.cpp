@@ -188,8 +188,8 @@ static void handleMetrics() {
 static void handleSet() {
   if (!authorized()) return;
   const int t = server.arg("target").toInt(), d = server.arg("duration").toInt();
-  if (t < WAFFLE_MIN_TEMPERATURE_C || t > WAFFLE_MAX_TEMPERATURE_C || d < WAFFLE_MIN_BAKE_TIME_S || d > WAFFLE_MAX_BAKE_TIME_S) {
-    const String error = "Temperature " + String(WAFFLE_MIN_TEMPERATURE_C) + "-" + String(WAFFLE_MAX_TEMPERATURE_C) + " C, time " +
+  if (t < minTempC || t > maxTempC || d < WAFFLE_MIN_BAKE_TIME_S || d > WAFFLE_MAX_BAKE_TIME_S) {
+    const String error = "Temperature " + String(minTempC) + "-" + String(maxTempC) + " C, time " +
                          String(WAFFLE_MIN_BAKE_TIME_S) + "-" + String(WAFFLE_MAX_BAKE_TIME_S) + " s";
     server.send(400, "text/plain", error);
     return;
@@ -286,6 +286,21 @@ static void handleSaveSettings() {
     sendSettingsError("invalid_heater_settings");
     return;
   }
+  // A field missing from the request keeps its current value (scripts posting only some fields).
+  const int nextMinTemp = server.hasArg("minTemp") ? server.arg("minTemp").toInt() : minTempC;
+  const int nextMaxTemp = server.hasArg("maxTemp") ? server.arg("maxTemp").toInt() : maxTempC;
+  const bool nextLidInverted = server.hasArg("lidInverted") ? server.arg("lidInverted") == "1" : lidSensorInverted;
+  if (!validTemperatureRange(nextMinTemp, nextMaxTemp)) {
+    sendSettingsError("invalid_temperature_range");
+    return;
+  }
+  // Presets must lie inside the new range; when a request leaves them out, they move into it.
+  const int nextPreset1 = server.hasArg("preset1") ? server.arg("preset1").toInt() : constrain(preset1C, nextMinTemp, nextMaxTemp);
+  const int nextPreset2 = server.hasArg("preset2") ? server.arg("preset2").toInt() : constrain(preset2C, nextMinTemp, nextMaxTemp);
+  if (nextPreset1 < nextMinTemp || nextPreset1 > nextMaxTemp || nextPreset2 < nextMinTemp || nextPreset2 > nextMaxTemp) {
+    sendSettingsError("invalid_preset");
+    return;
+  }
   const bool netChanged = host != deviceHostname || useStatic != staticIpEnabled ||
                           (useStatic && (ipText != staticIpText || maskText != subnetText || gwText != gatewayText || dnsServerText != dnsText));
   const bool timeChanged = nextNtp != ntpEnabled || ntp != ntpServerName || zone != timezoneName || format != timeFormat;
@@ -299,6 +314,37 @@ static void handleSaveSettings() {
     autoOffMin = nextAutoOff;
     prefs.putInt("autoOffMin", autoOffMin);
     lastLidActivityMs = millis();
+  }
+  if (nextMinTemp != minTempC || nextMaxTemp != maxTempC) {
+    minTempC = nextMinTemp;
+    maxTempC = nextMaxTemp;
+    prefs.putInt("minTemp", minTempC);
+    prefs.putInt("maxTemp", maxTempC);
+    // The set temperature moves into the new range; the Nano gets range and setting with the next SET.
+    const int clamped = constrain(targetC, minTempC, maxTempC);
+    if (clamped != targetC) {
+      targetC = clamped;
+      prefs.putInt("target", targetC);
+      addActivity("target_changed", targetC);
+    }
+    Serial.printf("[ESP] Temperature range set to %d-%d C\n", minTempC, maxTempC);
+    nanoQueueSettings();
+    nanoSendNow();
+  }
+  if (nextPreset1 != preset1C) {
+    preset1C = nextPreset1;
+    prefs.putInt("preset1", preset1C);
+  }
+  if (nextPreset2 != preset2C) {
+    preset2C = nextPreset2;
+    prefs.putInt("preset2", preset2C);
+  }
+  if (nextLidInverted != lidSensorInverted) {
+    lidSensorInverted = nextLidInverted;
+    prefs.putBool("lidInverted", lidSensorInverted);
+    // Turn the known state round at once, so the next telemetry does not look like the lid moved.
+    lidClosed = !lidClosed;
+    lidOpenStartMs = lidClosed ? 0 : millis();
   }
   if (netChanged) {
     deviceHostname = host;

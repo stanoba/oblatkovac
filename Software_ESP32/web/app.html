@@ -6,8 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">
 <title>Oblátkovač</title>
 <style>
-:root{color-scheme:light;--navy:#171c61;--page:#f1f5f9;--surface:#fff;--subtle:#f8fafc;--input:#f1f5f9;--track:#e2e8f0;--line:#e2e8f0;--line2:#cbd5e1;--text:#0f172a;--muted:#64748b;--faint:#94a3b8;--primary:#0e7490;--primary-soft:#ecfeff;--on-primary:#fff;--ready:#059669;--ready-soft:#ecfdf5;--bake:#d97706;--bake-soft:#fffbeb;--danger:#dc2626;--danger-soft:#fef2f2;--blue:#2563eb;--blue-soft:#eff6ff;--shadow:0 1px 2px #0f172a0d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-[data-theme=dark]{color-scheme:dark;--navy:#f8fafc;--page:#0b1120;--surface:#111827;--subtle:#1e293b;--input:#1e293b;--track:#1e293b;--line:#263244;--line2:#334155;--text:#f8fafc;--muted:#94a3b8;--faint:#64748b;--primary:#22d3ee;--primary-soft:#22d3ee1f;--on-primary:#0b1120;--ready:#10b981;--ready-soft:#10b98124;--bake:#f59e0b;--bake-soft:#f59e0b24;--danger:#ef4444;--danger-soft:#ef444426;--blue:#60a5fa;--blue-soft:#60a5fa24;--shadow:0 1px 3px #00000059}
+:root{color-scheme:light;--navy:#171c61;--page:#f1f5f9;--surface:#fff;--subtle:#f8fafc;--input:#f1f5f9;--track:#e2e8f0;--line:#e2e8f0;--line2:#cbd5e1;--text:#0f172a;--muted:#64748b;--faint:#94a3b8;--primary:#0e7490;--primary-soft:#ecfeff;--on-primary:#fff;--ready:#059669;--ready-soft:#ecfdf5;--bake:#d97706;--bake-soft:#fffbeb;--danger:#dc2626;--danger-soft:#fef2f2;--blue:#2563eb;--blue-soft:#eff6ff;--hot:#c2410c;--shadow:0 1px 2px #0f172a0d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+[data-theme=dark]{color-scheme:dark;--navy:#f8fafc;--page:#0b1120;--surface:#111827;--subtle:#1e293b;--input:#1e293b;--track:#1e293b;--line:#263244;--line2:#334155;--text:#f8fafc;--muted:#94a3b8;--faint:#64748b;--primary:#22d3ee;--primary-soft:#22d3ee1f;--on-primary:#0b1120;--ready:#10b981;--ready-soft:#10b98124;--bake:#f59e0b;--bake-soft:#f59e0b24;--danger:#ef4444;--danger-soft:#ef444426;--blue:#60a5fa;--blue-soft:#60a5fa24;--hot:#f97316;--shadow:0 1px 3px #00000059}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;background:var(--page);color:var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
@@ -44,6 +44,8 @@ svg.i.b{width:17px;height:17px}
 .btn.stop{background:var(--danger);border-color:var(--danger);color:#fff}
 .btn.start{background:var(--ready);border-color:var(--ready);color:#fff}
 .btn.warn{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
+.btn.preset{background:var(--track);border-color:var(--faint);color:var(--text)}[data-theme=dark] .btn.preset{border-color:var(--line2)}
+.btn.preset svg{color:var(--bake)}.btn.preset.hot svg{color:var(--hot)}
 .btn.strong{box-shadow:0 3px 10px #0e749059}
 button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .btn.primary:disabled{opacity:1;background:var(--track);border-color:var(--line2);color:var(--muted)}
@@ -196,6 +198,8 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
         <path id="gBand" stroke="#05966957"/>
         <path id="gDanger" stroke="#dc262661"/>
         <path id="gArc" stroke="var(--accent)" stroke-linecap="round"/>
+        <line id="gMin" stroke="var(--muted)" stroke-width="2"/>
+        <line id="gMax" stroke="var(--muted)" stroke-width="2"/>
         <line id="gTick" stroke="var(--text)" stroke-width="3.5" stroke-linecap="round"/>
         <text id="gTarget"></text>
         <text id="gTemp" x="115" y="98" style="font:800 35px -apple-system,'Segoe UI',sans-serif;fill:var(--text)">—</text>
@@ -213,7 +217,8 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
         <div><div class="label" data-i18n="targetTemp">Cieľová teplota</div><div class="stepper"><button class="ctl" data-step="target" data-d="-1">−</button><b><span id="setTarget">—</span><small>°C</small></b><button class="ctl" data-step="target" data-d="1">+</button></div></div>
         <div><div class="label" data-i18n="bakeDuration">Čas pečenia</div><div class="stepper"><button class="ctl" data-step="duration" data-d="-1">−</button><b><span id="setDuration">—</span><small>s</small></b><button class="ctl" data-step="duration" data-d="1">+</button></div></div>
       </div>
-      <div class="btnrow"><button id="saveQuick" class="btn primary ctl">Uložiť</button><button id="runBtn" class="btn start ctl">▶</button></div>
+      <div class="btnrow"><button class="btn preset ctl" data-preset="preset1"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg><span id="preset1Text">—</span></button><button class="btn preset hot ctl" data-preset="preset2"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg><span id="preset2Text">—</span></button></div>
+      <div class="btnrow"><button id="saveQuick" class="btn primary ctl"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"/></svg><span id="saveQuickText">Uložiť</span></button><button id="runBtn" class="btn start ctl">▶</button></div>
     </div>
   </section>
 
@@ -306,6 +311,16 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
         <label class="field"><span data-i18n="coilPower">Príkon špirály (W)</span><input id="coilW" class="input" type="number" min="50" max="5000" step="10"></label>
         <label class="field"><span data-i18n="autoOff">Auto-vypnutie (min)</span><input id="autoOffMin" class="input" type="number" min="0" max="240"><small class="hint" data-i18n="autoOffHint"></small></label>
       </div>
+      <div class="two">
+        <label class="field"><span data-i18n="minTempSetting">Minimálna teplota (°C)</span><input id="minTemp" class="input" type="number" step="1"></label>
+        <label class="field"><span data-i18n="maxTempSetting">Maximálna teplota (°C)</span><input id="maxTemp" class="input" type="number" step="1"></label>
+      </div>
+      <small id="tempRangeHint" class="hint"></small>
+      <div class="two">
+        <label class="field"><span data-i18n="preset1Setting">Predvoľba 1 (°C)</span><input id="preset1" class="input" type="number" step="1"></label>
+        <label class="field"><span data-i18n="preset2Setting">Predvoľba 2 (°C)</span><input id="preset2" class="input" type="number" step="1"><small class="hint" data-i18n="preset2Hint"></small></label>
+      </div>
+      <label class="toggle"><span><span data-i18n="lidInverted">Obrátený snímač veka</span><small class="hint" data-i18n="lidInvertedHint"></small></span><input id="lidInverted" type="checkbox"></label>
     </div><div id="safetyNote" class="hint"></div></section>
 
     <section class="card"><div class="body">
@@ -411,7 +426,11 @@ $$('[data-step]').forEach(b=>{let wait,rep;const stop=()=>{clearTimeout(wait);cl
 b.addEventListener('pointerdown',e=>{if(e.button)return;stop();go();wait=setTimeout(()=>rep=setInterval(go,90),450)});
 ['pointerup','pointerleave','pointercancel','blur'].forEach(n=>b.addEventListener(n,stop));
 b.addEventListener('click',e=>{if(e.detail===0)go()});b.addEventListener('contextmenu',e=>e.preventDefault())});
-$('saveQuick').onclick=async()=>{if(!st)return;const sent={target:draft.target,duration:draft.duration};try{await post('/api/settings',sent);if(draft.target===sent.target&&draft.duration===sent.duration){dirty=false;st.target=sent.target;st.duration=sent.duration}toast(tr('settingsSaved'));render();refresh()}catch(e){toast(e.message||tr('connectionError'),true)}};
+async function saveQuick(){if(!st)return;const sent={target:draft.target,duration:draft.duration};try{await post('/api/settings',sent);if(draft.target===sent.target&&draft.duration===sent.duration){dirty=false;st.target=sent.target;st.duration=sent.duration}toast(tr('settingsSaved'));render();refresh()}catch(e){toast(e.message||tr('connectionError'),true)}}
+$('saveQuick').onclick=saveQuick;
+/* preset buttons: put the stored temperature into the draft like the steppers do; only Save sends it,
+   so a stray tap changes nothing on the machine */
+$$('[data-preset]').forEach(b=>b.onclick=()=>{if(!st||lost)return;const v=st[b.dataset.preset];if(!num(v))return;draft.target=v;dirty=true;render()});
 $('runBtn').onclick=async()=>{if(!st)return;try{await post('/api/control',{cmd:st.run?'STOP':'RUN'})}catch(e){toast(tr('commandFailed'),true)}refresh()};
 
 /* arc thermometer. The firmware reports the highest setpoint (maxTemp) and the critical temperature (safeTemp);
@@ -420,8 +439,10 @@ let gaugeCrit=190,gaugeEnd=200;
 const angle=t=>-105+Math.max(0,Math.min(gaugeEnd,t))/gaugeEnd*210;
 function polar(r,a){const x=(a-90)*Math.PI/180;return[(115+r*Math.cos(x)).toFixed(1),(96+r*Math.sin(x)).toFixed(1)]}
 function arc(a,b){return'M '+polar(78,a)+' A 78 78 0 '+(b-a>180?1:0)+' 1 '+polar(78,b)}
-function gauge(temp,target){$('gTrack').setAttribute('d',arc(-105,105));if(st){gaugeCrit=st.safeTemp;gaugeEnd=2*st.safeTemp-st.maxTemp}
+function gauge(temp,target){$('gTrack').setAttribute('d',arc(-105,105));if(st){gaugeCrit=st.safeTemp;gaugeEnd=2*st.safeTemp-st.maxTempLimit}
 $('gDanger').setAttribute('d',arc(angle(gaugeCrit),105));$('gEnd').textContent=gaugeEnd;
+/* thin marks across the arc at the minimum and maximum from Settings */
+for(const[id,v]of[['gMin',!lost&&st?st.minTemp:null],['gMax',!lost&&st?st.maxTemp:null]]){const e=$(id),ok=num(v);e.style.display=ok?'':'none';if(ok){const a=angle(v),p=polar(70,a),q=polar(86,a);e.setAttribute('x1',p[0]);e.setAttribute('y1',p[1]);e.setAttribute('x2',q[0]);e.setAttribute('y2',q[1])}}
 const has=num(target);for(const id of['gBand','gTick','gTarget'])$(id).style.display=has?'':'none';
 if(has){$('gBand').setAttribute('d',arc(angle(target-5),angle(+target+5)));const a=angle(target),p=polar(66,a),q=polar(90,a),l=polar(53,a),k=$('gTick');k.setAttribute('x1',p[0]);k.setAttribute('y1',p[1]);k.setAttribute('x2',q[0]);k.setAttribute('y2',q[1]);$('gTarget').setAttribute('x',l[0]);$('gTarget').setAttribute('y',+l[1]+4);$('gTarget').textContent=target}
 const ok=num(temp);$('gArc').style.display=ok?'':'none';if(ok)$('gArc').setAttribute('d',arc(-105,Math.max(-103,angle(temp))));$('gTemp').textContent=ok?Number(temp).toFixed(1):'N/A';$('gTemp').style.fill=ok?'var(--text)':'var(--faint)'}
@@ -437,11 +458,12 @@ function render(){
  $$('.ctl').forEach(b=>b.disabled=lost||!d);
  const run=!!d&&d.run;$('runBtn').disabled=lost||!d||(!run&&(nanoOff||d.fault));
  $('runBtn').className='btn ctl '+(run?'stop':'start');$('runBtn').textContent=run?'■ '+tr('stop'):'▶ '+tr('start');
- $('saveQuick').className='btn ctl '+(dirty?'dirty':'primary');$('saveQuick').textContent=tr(dirty?'saveChanges':'save');
+ $('saveQuick').className='btn ctl '+(dirty?'dirty':'primary');$('saveQuickText').textContent=tr(dirty?'saveChanges':'save');
  $('hero').className='hero '+state;
  $('badge').textContent=tr(state==='alarm'?(nanoOff?'hero_nano':d.fault?'hero_sensor':'hero_overtemp'):'hero_'+state);
  if(d&&!dirty){draft={target:d.target,duration:d.duration}}
  $('setTarget').textContent=d&&!lost?draft.target:'—';$('setDuration').textContent=d&&!lost?draft.duration:'—';
+ $$('[data-preset]').forEach(b=>{const v=d&&!lost?d[b.dataset.preset]:null;b.querySelector('span').textContent=num(v)?v+' °C':'—';b.title=num(v)?fill('presetTitle',v):''});
  gauge(off?null:d.temp,d&&!lost?draft.target:null);
  const hp=$('heaterPill'),hold=!off&&run&&d.preheated&&!d.heater;
  hp.className='pill'+(off?'':d.heater?' heat':hold?' ok':' idle');
@@ -536,17 +558,19 @@ async function loadPassword(){try{const r=await fetch('/api/password',{cache:'no
 function populate(d){if(loaded)return;loaded=true;loadPassword();
  const s=d.staticIpEnabled;$('hostname').value=d.hostname||'';$('staticIpEnabled').checked=!!s;toggleStatic();$('staticIp').value=d.staticIp||d.ip||'';$('subnet').value=(s?d.subnet:d.currentSubnet||d.subnet)||'';$('gateway').value=(s?d.gateway:d.currentGateway||d.gateway)||'';$('dns').value=(s?d.dns:d.currentDns||d.dns)||'';
  $('ntpEnabled').checked=!!d.ntpEnabled;$('ntpServer').value=d.ntpServer||'pool.ntp.org';$('timezone').value=d.timezone||'Europe/Bratislava';$('timeFormat').value=d.timeFormat||'24';$('authEnabled').checked=!!d.auth;
- $('coilW').value=d.coilW;$('adminUser').value=d.adminUser||'admin';$('autoOffMin').value=d.autoOffMin}
+ $('coilW').value=d.coilW;$('adminUser').value=d.adminUser||'admin';$('autoOffMin').value=d.autoOffMin;
+ for(const k of['minTemp','maxTemp','preset1','preset2']){$(k).value=d[k];$(k).min=d.minTempFloor;$(k).max=d.maxTempLimit}$('lidInverted').checked=!!d.lidInverted}
 function renderSettingsInfo(){const d=st;if(!d)return;
  $('safetyNote').textContent=fill('safetyNote',d.safeTemp);
+ $('tempRangeHint').textContent=tr('tempRangeHint').replace('{min}',d.minTempFloor).replace('{max}',d.maxTempLimit);
  $('connectedTo').textContent=d.wifiConnected?tr('connectedTo')+' '+d.wifiSsid+' ('+d.wifiRssi+' dBm)':'';
  $('deviceTime').textContent=d.timeSynced&&!lost?clock(d.epoch,true):tr('notSynced');
  $('lastSync').textContent=d.lastSync?clock(d.lastSync,true):'—';
  $('timeBadge').textContent=tr(d.timeSynced?'synced':'notSynced');$('timeBadge').className='pill '+(d.timeSynced?'ok':'amber')}
 function waitForRestart(id){let n=0;const poll=async()=>{try{if((await fetch('/api/version',{cache:'no-store'})).ok){location.reload();return}}catch(e){}if(++n<40)setTimeout(poll,1500);else msg(id,tr('reconnectManually'),true)};setTimeout(poll,4000)}
 $('saveAll').onclick=async()=>{if(!loaded){msg('saveMsg',tr('connectionError'),true);return}
- const body={staticIpEnabled:$('staticIpEnabled').checked?'1':'0',ntpEnabled:$('ntpEnabled').checked?'1':'0',authEnabled:$('authEnabled').checked?'1':'0',password:$('password').value};
- for(const k of['hostname','staticIp','subnet','gateway','dns','ntpServer','timezone','timeFormat','adminUser','coilW','autoOffMin'])body[k]=$(k).value.trim();
+ const body={staticIpEnabled:$('staticIpEnabled').checked?'1':'0',ntpEnabled:$('ntpEnabled').checked?'1':'0',authEnabled:$('authEnabled').checked?'1':'0',lidInverted:$('lidInverted').checked?'1':'0',password:$('password').value};
+ for(const k of['hostname','staticIp','subnet','gateway','dns','ntpServer','timezone','timeFormat','adminUser','coilW','autoOffMin','minTemp','maxTemp','preset1','preset2'])body[k]=$(k).value.trim();
  body.timezone=$('timezone').value;
  const ipv4=v=>/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(v),inRange=(v,a,b)=>/^\d+$/.test(v)&&+v>=a&&+v<=b;
  let bad='';
@@ -556,6 +580,8 @@ $('saveAll').onclick=async()=>{if(!loaded){msg('saveMsg',tr('connectionError'),t
  else if(body.password&&new TextEncoder().encode(body.password).length<8)bad='password_too_short';
  else if(!/^[A-Za-z0-9._-]{3,32}$/.test(body.adminUser))bad='invalid_username';
  else if(!inRange(body.coilW,50,5000)||!inRange(body.autoOffMin,0,240))bad='invalid_heater_settings';
+ else if(!inRange(body.minTemp,st.minTempFloor,st.maxTempLimit)||!inRange(body.maxTemp,st.minTempFloor,st.maxTempLimit)||+body.minTemp>=+body.maxTemp)bad='invalid_temperature_range';
+ else if(!inRange(body.preset1,+body.minTemp,+body.maxTemp)||!inRange(body.preset2,+body.minTemp,+body.maxTemp))bad='invalid_preset';
  if(bad){msg('saveMsg',tr('err_'+bad),true);return}
  $('saveAll').disabled=true;
  try{const r=await post('/api/save-settings',body);if(r.restarting){msg('saveMsg',tr('settingsSaved')+' · '+tr('restarting'));waitForRestart('saveMsg');return}msg('saveMsg',tr('settingsSaved'));loaded=false;await refresh()}catch(e){msg('saveMsg',errorText(e),true)}

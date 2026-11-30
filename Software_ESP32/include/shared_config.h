@@ -1,9 +1,18 @@
 #pragma once
 
 // Shared configuration for the Nano and ESP32 firmware.
+// Set temperature. The range in use is set on the ESP32's Settings page; these are its defaults and bounds:
+//   WAFFLE_MIN_TEMPERATURE_C        default minimum
+//   WAFFLE_MAX_TEMPERATURE_C        default maximum and the ceiling: Settings can only lower it
+//   WAFFLE_MIN_TEMPERATURE_FLOOR_C  lowest minimum Settings accepts
+// The ESP32 stops heating above WAFFLE_MAX_TEMPERATURE_C + 10 °C, whatever Settings say.
 #define WAFFLE_DEFAULT_TEMPERATURE_C 134 //134
 #define WAFFLE_MIN_TEMPERATURE_C 100     //100
-#define WAFFLE_MAX_TEMPERATURE_C 180     //180
+#define WAFFLE_MAX_TEMPERATURE_C 200     //200
+#define WAFFLE_MIN_TEMPERATURE_FLOOR_C 19
+// Defaults of the two preset buttons on the dashboard (adjustable in Settings): baking and burning in the plates.
+#define WAFFLE_PRESET1_TEMPERATURE_C WAFFLE_DEFAULT_TEMPERATURE_C
+#define WAFFLE_PRESET2_TEMPERATURE_C 200
 
 #define WAFFLE_DEFAULT_BAKE_TIME_S 30   //30
 #define WAFFLE_MIN_BAKE_TIME_S 10       //10
@@ -20,10 +29,8 @@
 #endif
 
 // Hardware logic switches. Defaults keep the original behaviour.
-// Lid (reed) sensor, read by the Nano on pin 6:
-//   0 = HIGH means lid closed, LOW means open (original PCB).
-//   1 = inverted: LOW means lid closed, HIGH means open. Use it when the lid shows as open while it is closed.
-#define WAFFLE_LID_SENSOR_INVERTED 0
+// The lid (reed) sensor on the Nano's pin 6 reads HIGH when the lid is closed (original PCB). For the other wiring,
+// switch on "Lid sensor inverted" on the ESP32's Settings page.
 // ESP32 board, set by the PlatformIO environment, not here:
 //   env esp32c3       ESP32-C3 SuperMini: blue Wi-Fi LED on GPIO8, polarity per WAFFLE_WIFI_LED_ACTIVE_HIGH below.
 //   env esp32c3_plus  ESP32-C3 SuperMini Plus: WS2812 RGB LED on GPIO8 shows the machine state (status_led.cpp).
@@ -37,3 +44,12 @@
 //   0 = active-low (LOW switches the LED on), as on the original board.
 //   1 = active-high (HIGH switches the LED on). Use it when the LED is on while Wi-Fi is down and off while connected.
 #define WAFFLE_WIFI_LED_ACTIVE_HIGH 0
+
+static_assert(WAFFLE_MIN_TEMPERATURE_FLOOR_C <= WAFFLE_MIN_TEMPERATURE_C && WAFFLE_MIN_TEMPERATURE_C < WAFFLE_MAX_TEMPERATURE_C,
+              "temperature range: floor <= minimum < maximum");
+static_assert(WAFFLE_DEFAULT_TEMPERATURE_C >= WAFFLE_MIN_TEMPERATURE_C && WAFFLE_DEFAULT_TEMPERATURE_C <= WAFFLE_MAX_TEMPERATURE_C,
+              "default temperature outside the default range");
+static_assert(WAFFLE_MAX_TEMPERATURE_C <= 240, "the maximum must stay well below the Nano's 250 C sensor limit");
+static_assert(WAFFLE_PRESET1_TEMPERATURE_C >= WAFFLE_MIN_TEMPERATURE_FLOOR_C && WAFFLE_PRESET1_TEMPERATURE_C <= WAFFLE_MAX_TEMPERATURE_C &&
+              WAFFLE_PRESET2_TEMPERATURE_C >= WAFFLE_MIN_TEMPERATURE_FLOOR_C && WAFFLE_PRESET2_TEMPERATURE_C <= WAFFLE_MAX_TEMPERATURE_C,
+              "preset temperatures outside floor..maximum");

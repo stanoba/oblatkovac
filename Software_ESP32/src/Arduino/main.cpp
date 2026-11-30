@@ -38,6 +38,9 @@ thermistor therm1(thermistor_pin, 0);
 static float temperatureC = NAN;
 static int targetC = default_temp;
 static int durationS = default_time;
+// Range of the set temperature, sent by the ESP32 with every STATE and SET (its Settings page). Until the first
+// command arrives, the compiled defaults apply.
+static int limitMinC = min_temp, limitMaxC = max_temp;
 static bool runRequested = false;
 static bool runInterlockLatch = false;
 static bool heaterOn = false;
@@ -226,6 +229,14 @@ static void rejectCommand(const char *seq, const char *reason, const char *comma
   sendAck(seq, false);
 }
 
+// Reads the temperature range at the end of STATE and SET. False when it is missing or outside the compiled bounds.
+static bool parseTempRange(const char *lo, const char *hi, int &minC, int &maxC) {
+  if (!lo || !hi) return false;
+  minC = atoi(lo);
+  maxC = atoi(hi);
+  return minC >= temp_floor && maxC <= max_temp && minC < maxC;
+}
+
 static void handleFrame(char *line) {
   if (!validFrame(line)) return;
   char *save = nullptr;
@@ -260,12 +271,17 @@ static void handleFrame(char *line) {
   if (strcmp(cmd, "SET") == 0) {
     char *t = strtok_r(nullptr, ",", &save);
     char *d = strtok_r(nullptr, ",", &save);
+    char *lo = strtok_r(nullptr, ",", &save);
+    char *hi = strtok_r(nullptr, ",", &save);
+    int newMin = 0, newMax = 0;
+    if (!parseTempRange(lo, hi, newMin, newMax)) { rejectCommand(seq, "value_out_of_range", cmd); return; }
     int newTarget = t ? atoi(t) : -1;
     int newDuration = d ? atoi(d) : -1;
-    if (newTarget < min_temp || newTarget > max_temp || newDuration < min_time || newDuration > max_time) {
+    if (newTarget < newMin || newTarget > newMax || newDuration < min_time || newDuration > max_time) {
       rejectCommand(seq, "value_out_of_range", cmd); return;
     }
     lastCommandSeq = incomingSeq; haveCommandSeq = true; lastHeartbeat = millis(); linkUp = true;
+    limitMinC = newMin; limitMaxC = newMax;
     targetC = newTarget; durationS = newDuration;
     encoderEditMode = 0; pendingEncSteps = 0;
     nanoLog.print(F("[Nano] Accepted web settings seq=")); nanoLog.print(incomingSeq);
@@ -281,9 +297,16 @@ static void handleFrame(char *line) {
   char *remaining = strtok_r(nullptr, ",", &save);
   char *overtime = strtok_r(nullptr, ",", &save);
   char *mode = strtok_r(nullptr, ",", &save);
-  if (!(t && d && run && count && remaining && overtime && mode)) { rejectCommand(seq, "missing_state_field"); return; }
+  char *ipField = strtok_r(nullptr, ",", &save);
+  char *lo = strtok_r(nullptr, ",", &save);
+  char *hi = strtok_r(nullptr, ",", &save);
+  if (!(t && d && run && count && remaining && overtime && mode && ipField && lo && hi)) { rejectCommand(seq, "missing_state_field"); return; }
+  int newMin = 0, newMax = 0;
+  if (!parseTempRange(lo, hi, newMin, newMax)) { rejectCommand(seq, "value_out_of_range", cmd); return; }
+  limitMinC = newMin; limitMaxC = newMax;
+  targetC = constrain(targetC, limitMinC, limitMaxC);  // keeps a value being edited on the encoder inside the range
   int newTarget = atoi(t), newDuration = atoi(d);
-  if (newTarget < min_temp || newTarget > max_temp || newDuration < min_time || newDuration > max_time) {
+  if (newTarget < limitMinC || newTarget > limitMaxC || newDuration < min_time || newDuration > max_time) {
     nanoLog.print(F("[Nano] Warning: state target/time out of range: target=")); nanoLog.print(newTarget);
     nanoLog.print(F(" C time=")); nanoLog.print(newDuration); nanoLog.println(F(" s"));
     lastCommandSeq = incomingSeq; haveCommandSeq = true; lastHeartbeat = millis(); linkUp = true;
@@ -305,9 +328,8 @@ static void handleFrame(char *line) {
   displayCount = strtoul(count, nullptr, 10);
   displayRemaining = strtoul(remaining, nullptr, 10);
   displayOvertime = strtoul(overtime, nullptr, 10);
-  const char *ipField = strtok_r(nullptr, ",", &save);  // optional: older ESP32 firmware does not send it
-  espIpIsAp = ipField && ipField[0] == 'P';  // 'P' = setup network, never a hex digit
-  espIp = ipField ? strtoul(ipField + (espIpIsAp ? 1 : 0), nullptr, 16) : 0;
+  espIpIsAp = ipField[0] == 'P';  // 'P' = setup network, never a hex digit
+  espIp = strtoul(ipField + (espIpIsAp ? 1 : 0), nullptr, 16);
   uint8_t previousDisplayMode = displayMode;
   displayMode = (uint8_t)atoi(mode);
 #if WAFFLE_DEBUG_TIMING
@@ -370,7 +392,7 @@ static void pollEncoder(uint32_t now) {
     if (encoderEditMode != 0) encoderIdleMs = now;
     if (encoderEditMode == 1) {
       // Edit temperature locally; send delta to ESP32
-      targetC = constrain(targetC + 1, min_temp, max_temp);
+      targetC = constrain(targetC + 1, limitMinC, limitMaxC);
       pendingEncSteps += 1;
       displayNeedsUpdate = true;
     } else if (encoderEditMode == 2) {
@@ -382,7 +404,7 @@ static void pollEncoder(uint32_t now) {
   } else if (encoderSteps <= -4) {
     if (encoderEditMode != 0) encoderIdleMs = now;
     if (encoderEditMode == 1) {
-      targetC = constrain(targetC - 1, min_temp, max_temp);
+      targetC = constrain(targetC - 1, limitMinC, limitMaxC);
       pendingEncSteps -= 1;
       displayNeedsUpdate = true;
     } else if (encoderEditMode == 2) {
@@ -683,7 +705,8 @@ void setup() {
   pinMode(encoder_dt_pin, INPUT); pinMode(encoder_clk_pin, INPUT);
   pinMode(reed_contact_pin, INPUT);
   digitalWrite(relay_pin, LOW); digitalWrite(buzzer_pin, LOW);
-  if (EEPROM.read(0) >= min_temp && EEPROM.read(0) <= max_temp) targetC=EEPROM.read(0);
+  // Widest range here: the ESP32 imports the value only if it fits the range set on its Settings page.
+  if (EEPROM.read(0) >= temp_floor && EEPROM.read(0) <= max_temp) targetC=EEPROM.read(0);
   if (EEPROM.read(1) >= min_time && EEPROM.read(1) <= max_time) durationS=EEPROM.read(1);
   nanoLog.print(F("[Nano] Legacy settings: target=")); nanoLog.print(targetC);
   nanoLog.print(F(" C, duration=")); nanoLog.print(durationS); nanoLog.println(F(" s"));
@@ -708,8 +731,9 @@ void loop() {
     nanoLog.println(F("[Nano] Timer buzzer OFF"));
   }
 
-  // The existing PCB uses LOW for the open/reset state and HIGH for closed.
-  bool rawClosed = (digitalRead(reed_contact_pin) == HIGH) != (WAFFLE_LID_SENSOR_INVERTED != 0); // see shared_config.h
+  // HIGH means the lid is closed (original PCB). For the other wiring the ESP32 turns the reported state round
+  // ("Lid sensor inverted" on its Settings page); the Nano itself only passes the contact on.
+  bool rawClosed = digitalRead(reed_contact_pin) == HIGH;
   if (rawClosed != prevLidClosed && now-lidTransitionAt >= 50) {
     prevLidClosed=rawClosed; lidClosed=rawClosed; lidTransitionAt=now;
     if (!lidClosed) openStartedAt=now;

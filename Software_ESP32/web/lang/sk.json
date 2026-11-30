@@ -44,9 +44,11 @@
   "agoFmt":"pred {value}","securityTitle":"Zabezpečenie webu a OTA","passwordKeep":"Prázdne = ponechať doterajšie","currentVersion":"Aktuálna verzia",
   "dropFile":"Kliknite alebo pretiahnite súbor .bin","otaMax":"Najviac 1,9 MB","heatTitle":"Ohrev a ochrana","coilPower":"Príkon špirály (W)",
   "autoOff":"Auto-vypnutie (min)",
-  "autoOffHint":"bez pohybu veka, 0 = vypnuté","safetyNote":"ESP32 zastaví ohrev nad {value} °C (maximálna teplota + 10 °C). Nano si ponecháva vlastné ochrany.","savedNvs":"Zmeny sa uložia do pamäte ESP32.","connectedTo":"Pripojené k",
+  "autoOffHint":"bez pohybu veka, 0 = vypnuté","safetyNote":"ESP32 zastaví ohrev nad {value} °C (najvyššie povolené maximum + 10 °C). Nano si ponecháva vlastné ochrany.","savedNvs":"Zmeny sa uložia do pamäte ESP32.","connectedTo":"Pripojené k",
   "wifiAvailable":"Dostupné Wi-Fi siete (2,4 GHz)","wifiPick":"Vyber sieť alebo zadaj názov ručne","back":"Späť","scanShort":"Hľadať siete",
   "connectedNow":"Aktuálne pripojené","secured":"Zabezpečená","openNet":"Otvorená sieť bez hesla","evt_overtemp_stop":"Zastavené: prekročená max. teplota",
   "evt_auto_off":"Ohrev automaticky vypnutý","err_invalid_heater_settings":"Neplatné hodnoty ohrevu (príkon 50–5000 W, auto-vypnutie 0–240 min).",
-  "err_invalid_username":"Neplatné meno správcu (3–32 znakov: písmená bez diakritiky, číslice, . _ -)."
+  "err_invalid_username":"Neplatné meno správcu (3–32 znakov: písmená bez diakritiky, číslice, . _ -).",
+  "minTempSetting":"Minimálna teplota (°C)","maxTempSetting":"Maximálna teplota (°C)","tempRangeHint":"Povolený rozsah {min}–{max} °C","lidInverted":"Obrátený snímač veka","lidInvertedHint":"Zapnite, ak sa veko zobrazuje ako otvorené, keď je zatvorené","err_invalid_temperature_range":"Neplatný rozsah teploty: minimum musí byť nižšie ako maximum, obe v povolenom rozsahu.",
+  "preset1Setting":"Predvoľba 1 (°C)","preset2Setting":"Predvoľba 2 (°C)","preset2Hint":"napr. vypaľovanie platní","presetTitle":"Nastaviť {value} °C, potvrdiť tlačidlom Uložiť","err_invalid_preset":"Predvoľby musia byť medzi minimálnou a maximálnou teplotou."
 }

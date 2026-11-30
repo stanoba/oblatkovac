@@ -63,7 +63,7 @@ static void parseTelemetry(char *&save) {
     const float v = atof(t);
     tempC = (v < 0 || v > 250) ? NAN : v;
   }
-  if (closed) lidClosed = atoi(closed) != 0;
+  if (closed) lidClosed = (atoi(closed) != 0) != lidSensorInverted;  // the Nano reports the contact as wired
   if (heat) heaterOn = atoi(heat) != 0;
   if (fault) sensorFault = atoi(fault) != 0;
   if (!haveHeaterState) {
@@ -105,8 +105,8 @@ static void parseTelemetry(char *&save) {
   // The Nano also reports its EEPROM settings; they are imported once when NVS has none.
   if (legacyT && legacyD) {
     const int lt = atoi(legacyT), ld = atoi(legacyD);
-    if (lt >= WAFFLE_MIN_TEMPERATURE_C && lt <= WAFFLE_MAX_TEMPERATURE_C && ld >= WAFFLE_MIN_BAKE_TIME_S && ld <= WAFFLE_MAX_BAKE_TIME_S) {
-      if (importTargetPending || targetC < WAFFLE_MIN_TEMPERATURE_C || targetC > WAFFLE_MAX_TEMPERATURE_C) {
+    if (lt >= minTempC && lt <= maxTempC && ld >= WAFFLE_MIN_BAKE_TIME_S && ld <= WAFFLE_MAX_BAKE_TIME_S) {
+      if (importTargetPending || targetC < minTempC || targetC > maxTempC) {
         targetC = lt;
         prefs.putInt("target", lt);
         importTargetPending = false;
@@ -138,7 +138,7 @@ static void parseEvent(char *&save) {
     char *t = strtok_r(nullptr, ",", &save);
     char *d = strtok_r(nullptr, ",", &save);
     const int newTarget = t ? atoi(t) : -1, newDuration = d ? atoi(d) : -1;
-    if (!importTargetPending && !importDurationPending && newTarget >= WAFFLE_MIN_TEMPERATURE_C && newTarget <= WAFFLE_MAX_TEMPERATURE_C &&
+    if (!importTargetPending && !importDurationPending && newTarget >= minTempC && newTarget <= maxTempC &&
         newDuration >= WAFFLE_MIN_BAKE_TIME_S && newDuration <= WAFFLE_MAX_BAKE_TIME_S) {
       if (targetC != newTarget) {
         addActivity("target_changed", newTarget);
@@ -159,7 +159,7 @@ static void parseEvent(char *&save) {
         durationS = constrain(durationS + delta, WAFFLE_MIN_BAKE_TIME_S, WAFFLE_MAX_BAKE_TIME_S);
         addActivity("time_changed", durationS);
       } else {
-        const int nextTarget = constrain(targetC + delta, WAFFLE_MIN_TEMPERATURE_C, WAFFLE_MAX_TEMPERATURE_C);
+        const int nextTarget = constrain(targetC + delta, minTempC, maxTempC);
         if (nextTarget > targetC && tempC < nextTarget) initialPreheatDone = false;
         targetC = nextTarget;
         addActivity("target_changed", targetC);
@@ -250,24 +250,26 @@ static void nanoIpField(char *out, size_t size) {
   snprintf(out, size, "%s%02X%02X%02X%02X", prefix, ip[0], ip[1], ip[2], ip[3]);
 }
 
+// STATE and SET end with the range of the set temperature (Settings), which the Nano uses for its own checks
+// and for the encoder.
 static void sendNanoState() {
   char ipText[12];
   nanoIpField(ipText, sizeof(ipText));
   const uint32_t rem = remainingS();
-  const int sT = constrain(targetC, WAFFLE_MIN_TEMPERATURE_C, WAFFLE_MAX_TEMPERATURE_C);
+  const int sT = constrain(targetC, minTempC, maxTempC);
   const int sD = constrain(durationS, WAFFLE_MIN_BAKE_TIME_S, WAFFLE_MAX_BAKE_TIME_S);
   char out[kMaxLineLength];
-  snprintf(out, sizeof(out), "CMD,%lu,STATE,%d,%d,%u,%lu,%lu,%lu,%u,%s", (unsigned long)++seq, sT, sD, runEnabled ? 1 : 0,
-           (unsigned long)completed, (unsigned long)rem, (unsigned long)overtimeS, (unsigned)bakeState, ipText);
+  snprintf(out, sizeof(out), "CMD,%lu,STATE,%d,%d,%u,%lu,%lu,%lu,%u,%s,%d,%d", (unsigned long)++seq, sT, sD, runEnabled ? 1 : 0,
+           (unsigned long)completed, (unsigned long)rem, (unsigned long)overtimeS, (unsigned)bakeState, ipText, minTempC, maxTempC);
   sendFrame(out);
 }
 
 static void sendNanoSettings() {
   settingsCommandSeq = ++seq;
-  const int sT = constrain(targetC, WAFFLE_MIN_TEMPERATURE_C, WAFFLE_MAX_TEMPERATURE_C);
+  const int sT = constrain(targetC, minTempC, maxTempC);
   const int sD = constrain(durationS, WAFFLE_MIN_BAKE_TIME_S, WAFFLE_MAX_BAKE_TIME_S);
   char out[48];
-  snprintf(out, sizeof(out), "CMD,%lu,SET,%d,%d", (unsigned long)settingsCommandSeq, sT, sD);
+  snprintf(out, sizeof(out), "CMD,%lu,SET,%d,%d,%d,%d", (unsigned long)settingsCommandSeq, sT, sD, minTempC, maxTempC);
   sendFrame(out);
 }
 
