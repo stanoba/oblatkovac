@@ -196,7 +196,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
       <svg class="gauge" viewBox="0 0 230 148">
         <path id="gTrack" stroke="var(--track)" stroke-linecap="round"/>
         <path id="gBand" stroke="#05966957"/>
-        <path id="gDanger" stroke="#dc262661"/>
+        <g opacity=".38"><path id="gDanger" stroke="#dc2626"/><path id="gDangerEnd" stroke="#dc2626" stroke-linecap="round"/></g>
         <path id="gArc" stroke="var(--accent)" stroke-linecap="round"/>
         <line id="gMin" stroke="var(--muted)" stroke-width="2"/>
         <line id="gMax" stroke="var(--muted)" stroke-width="2"/>
@@ -440,7 +440,9 @@ const angle=t=>-105+Math.max(0,Math.min(gaugeEnd,t))/gaugeEnd*210;
 function polar(r,a){const x=(a-90)*Math.PI/180;return[(115+r*Math.cos(x)).toFixed(1),(96+r*Math.sin(x)).toFixed(1)]}
 function arc(a,b){return'M '+polar(78,a)+' A 78 78 0 '+(b-a>180?1:0)+' 1 '+polar(78,b)}
 function gauge(temp,target){$('gTrack').setAttribute('d',arc(-105,105));if(st){gaugeCrit=st.safeTemp;gaugeEnd=2*st.safeTemp-st.maxTempLimit}
-$('gDanger').setAttribute('d',arc(angle(gaugeCrit),105));$('gEnd').textContent=gaugeEnd;
+/* the red zone starts square at the critical temperature; a short round-capped piece covers the track's rounded end.
+   Both sit in one group with the opacity, so where they overlap the red does not get darker. */
+$('gDanger').setAttribute('d',arc(angle(gaugeCrit),105));$('gDangerEnd').setAttribute('d',arc(104.9,105));$('gEnd').textContent=gaugeEnd;
 /* thin marks across the arc at the minimum and maximum from Settings */
 for(const[id,v]of[['gMin',!lost&&st?st.minTemp:null],['gMax',!lost&&st?st.maxTemp:null]]){const e=$(id),ok=num(v);e.style.display=ok?'':'none';if(ok){const a=angle(v),p=polar(70,a),q=polar(86,a);e.setAttribute('x1',p[0]);e.setAttribute('y1',p[1]);e.setAttribute('x2',q[0]);e.setAttribute('y2',q[1])}}
 const has=num(target);for(const id of['gBand','gTick','gTarget'])$(id).style.display=has?'':'none';
