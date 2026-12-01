@@ -72,17 +72,22 @@ The Nano switches the heater off immediately:
 - when it receives no valid command from the ESP32 for 2 seconds. A new, explicit
   start is then required; while disconnected the button can only stop.
 
-The buzzer tells three things apart by rhythm (it is an active buzzer with a fixed
+The buzzer tells the events apart by rhythm (it is an active buzzer with a fixed
 pitch):
 
-- two short beeps: the setpoint is reached for the first time during a run (rearms
-  after STOP, or when the setpoint is raised above the plate's temperature);
-- one long beep (1 s): the bake time has expired;
-- three short beeps, once: a fault appears, i.e. a sensor fault, the plate at the
-  critical temperature (Settings maximum + 10 °C, also without a run, e.g. a stuck
-  relay) or the link to the ESP32 lost during a run. It does not repeat while the
-  fault lasts and beeps again only after 10 s without a fault, so testing on the
-  bench stays quiet. A lost link while idle (e.g. an ESP32 update) does not beep.
+| Event | Signal |
+| --- | --- |
+| Setpoint reached for the first time during a run (rearms after STOP, or when the setpoint is raised above the plate's temperature) | 2 short |
+| Bake time expired | 1 long (1 s) |
+| Overtemperature: a valid reading at the critical temperature (Settings maximum + 10 °C), also without a run, e.g. a stuck relay | 5 short |
+| Sensor fault, e.g. the thermometer unplugged | 4 short |
+| Link to the ESP32 lost during a run | 2 short, 1 long |
+
+Each fault beeps once when it appears, does not repeat while it lasts and beeps
+again only after 10 s without that fault, so a flickering contact or testing on the
+bench stays quiet. The faults are counted separately: an unplugged thermometer does
+not silence a lost link. Two faults at once play one after the other, the more
+serious first. A lost link while idle (e.g. an ESP32 update) does not beep.
 
 The Nano's RGB LED (red D13, green D9, blue D8) shows the machine state. The RGB
 LED of the ESP32-C3 SuperMini Plus uses the same colours. The first matching row
@@ -329,7 +334,7 @@ installation so the ESP32 can import its EEPROM settings.
 | `WAFFLE_MIN_TEMPERATURE_FLOOR_C` | 19 °C, the lowest minimum Settings accept |
 | Bake time default / range | 30 s, 10–90 s |
 | `WAFFLE_ENCODER_EDIT_TIMEOUT_MS` | 10 000 ms |
-| `WAFFLE_BUZZER_BEEP_MS` | 1 000 ms, the long beep at the end of the bake |
+| `WAFFLE_BUZZER_BEEP_MS` | 1 000 ms, the long beep (end of the bake, lost link) |
 | `WAFFLE_BUZZER_SHORT_MS`, `WAFFLE_BUZZER_GAP_MS` | 150 ms / 150 ms, short beeps and the pause between them |
 | `WAFFLE_BUZZER_ALARM_REARM_MS` | 10 000 ms without a fault before the fault beeps can sound again |
 | `WAFFLE_DEBUG` | 0 (see logging) |

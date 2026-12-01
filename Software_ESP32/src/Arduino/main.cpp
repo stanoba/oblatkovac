@@ -71,14 +71,16 @@ static uint32_t displayCount = 0;
 static uint32_t displayRemaining = 0;
 static uint32_t displayOvertime = 0;
 static uint8_t displayMode = 0;
-static uint8_t beepPulsesLeft = 0;    // pulses still to come after the current one
+static uint8_t beepCount = 0;         // pulses in the pattern playing, 0 = silent
+static uint8_t beepIndex = 0;         // pulse playing or next to play
+static uint8_t beepLongMask = 0;      // bit i set: pulse i is long
 static bool beepOn = false;
-static uint16_t beepPulseMs = 0;
 static uint32_t beepToggleAt = 0;
 static bool targetReachedBeeped = false;
 static bool linkLostWhileRunning = false;
-static bool alarmArmed = true;
-static uint32_t alarmClearSince = 0;
+// Fault alarms, in order of priority: overtemperature, sensor, link lost during a run.
+static bool alarmArmed[3] = {true, true, true};
+static uint32_t alarmClearSince[3] = {0, 0, 0};
 static uint8_t encoderState = 0;
 static int8_t encoderSteps = 0;
 static bool encoderButtonStable = HIGH;
@@ -157,19 +159,27 @@ class LineWriter {
   uint8_t size_, len_;
 };
 
-// Buzzer patterns, played from loop() without blocking: `pulses` beeps of `pulseMs`, WAFFLE_BUZZER_GAP_MS apart.
-// A new pattern replaces one still playing.
-static void startBeep(uint8_t pulses, uint16_t pulseMs) {
-  beepPulsesLeft = pulses - 1; beepPulseMs = pulseMs; beepOn = true;
-  beepToggleAt = millis() + pulseMs;
+// Buzzer patterns, played from loop() without blocking: `pulses` beeps WAFFLE_BUZZER_GAP_MS apart, short
+// (WAFFLE_BUZZER_SHORT_MS) or, where bit i of `longMask` is set, long (WAFFLE_BUZZER_BEEP_MS). A new pattern replaces
+// one still playing.
+static uint16_t beepPulseMs(uint8_t i) { return (beepLongMask >> i) & 1 ? WAFFLE_BUZZER_BEEP_MS : WAFFLE_BUZZER_SHORT_MS; }
+
+static void startBeep(uint8_t pulses, uint8_t longMask) {
+  beepCount = pulses; beepIndex = 0; beepLongMask = longMask; beepOn = true;
+  beepToggleAt = millis() + beepPulseMs(0);
   digitalWrite(buzzer_pin, HIGH);
 }
 
 static void updateBeep(uint32_t now) {
-  if ((!beepOn && beepPulsesLeft == 0) || (int32_t)(now - beepToggleAt) < 0) return;
-  beepOn = !beepOn;
-  if (beepOn) beepPulsesLeft--;
-  beepToggleAt = now + (beepOn ? beepPulseMs : WAFFLE_BUZZER_GAP_MS);
+  if (beepCount == 0 || (int32_t)(now - beepToggleAt) < 0) return;
+  if (beepOn) {
+    beepOn = false;
+    if (++beepIndex >= beepCount) beepCount = 0;
+    beepToggleAt = now + WAFFLE_BUZZER_GAP_MS;
+  } else {
+    beepOn = true;
+    beepToggleAt = now + beepPulseMs(beepIndex);
+  }
   digitalWrite(buzzer_pin, beepOn ? HIGH : LOW);
 }
 
@@ -371,7 +381,7 @@ static void handleFrame(char *line) {
   if (key != receivedKey) { receivedKey = key; TIMING("rx-mode", displayMode); TIMING("rx-remaining", displayRemaining); }
 #endif
   if (displayMode == 2 && previousDisplayMode != 2) {
-    startBeep(1, WAFFLE_BUZZER_BEEP_MS);
+    startBeep(1, 0b1);
     nanoLog.println(F("[Nano] Bake timer elapsed; long beep"));
   }
 
@@ -814,23 +824,28 @@ void loop() {
     if (!runRequested) targetReachedBeeped = false;
     else if (!targetReachedBeeped && !faultSensor && temperatureC >= targetC) {
       targetReachedBeeped = true;
-      startBeep(2, WAFFLE_BUZZER_SHORT_MS);
+      startBeep(2, 0);
       nanoLog.println(F("[Nano] Target temperature reached; two short beeps"));
     }
-    // Fault alarm: three short beeps when a fault appears, once, not repeated while it lasts. Faults: the sensor,
-    // the plate at the critical temperature (Settings maximum + 10 C, as the ESP32's overtemperature stop; here also
-    // without a run, e.g. a stuck relay) and the link to the ESP32 lost during a run. It rearms only after
-    // WAFFLE_BUZZER_ALARM_REARM_MS without a fault. Played after the setpoint beep, so it replaces that one.
-    const bool alarm = faultSensor || temperatureC >= limitMaxC + 10 || linkLostWhileRunning;
-    if (alarm) {
-      if (alarmArmed) {
-        alarmArmed = false;
-        startBeep(3, WAFFLE_BUZZER_SHORT_MS);
-        nanoLog.println(F("[Nano] Fault; three short beeps"));
+    // Fault alarms, each once when its fault appears, not repeated while it lasts; each rearms only after
+    // WAFFLE_BUZZER_ALARM_REARM_MS without that fault. Overtemperature (a valid reading at the critical temperature,
+    // Settings maximum + 10 C as the ESP32's stop; here also without a run, e.g. a stuck relay): five short beeps.
+    // Sensor fault (e.g. the thermometer unplugged): four short. Link to the ESP32 lost during a run: two short and a
+    // long one. A pattern starts only when the buzzer is silent, so two faults at once play one after the other,
+    // the more serious first.
+    const bool active[3] = {!faultSensor && temperatureC >= limitMaxC + 10, faultSensor, linkLostWhileRunning};
+    for (uint8_t i = 0; i < 3; i++) {
+      if (active[i]) {
+        if (alarmArmed[i] && beepCount == 0) {
+          alarmArmed[i] = false;
+          static const uint8_t pulses[3] = {5, 4, 3}, longMask[3] = {0, 0, 0b100};
+          startBeep(pulses[i], longMask[i]);
+          nanoLog.print(F("[Nano] Fault alarm ")); nanoLog.println(i);
+        }
+        alarmClearSince[i] = now;
+      } else if (!alarmArmed[i] && now - alarmClearSince[i] >= WAFFLE_BUZZER_ALARM_REARM_MS) {
+        alarmArmed[i] = true;
       }
-      alarmClearSince = now;
-    } else if (!alarmArmed && now - alarmClearSince >= WAFFLE_BUZZER_ALARM_REARM_MS) {
-      alarmArmed = true;
     }
     if (!linkUp || faultSensor || !runRequested) heaterOn=false;
     else if (temperatureC >= targetC + hysteresis) heaterOn=false;
