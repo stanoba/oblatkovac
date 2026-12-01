@@ -19,7 +19,12 @@
 #define WAFFLE_MAX_BAKE_TIME_S 90       //90
 
 #define WAFFLE_ENCODER_EDIT_TIMEOUT_MS 10000UL  // Exit edit mode after 10 s idle.
+// Buzzer: bake time over = one long beep, setpoint reached = two short ones, fault = three short ones, once.
 #define WAFFLE_BUZZER_BEEP_MS 1000UL
+#define WAFFLE_BUZZER_SHORT_MS 200UL
+#define WAFFLE_BUZZER_GAP_MS 100UL
+// A fault beeps again only after it has been gone this long, so a loose sensor that flickers does not keep beeping.
+#define WAFFLE_BUZZER_ALARM_REARM_MS 10000UL
 #define WAFFLE_DEBUG 0  // Set to 1 to print verbose UART frame diagnostics.
 #define WAFFLE_DEBUG_TIMING 0  // Set to 1 to log lid -> countdown -> display timing.
 // Nano status messages on USB serial ("[Nano] Heater relay ON" and so on). Set to 0 to leave them out:

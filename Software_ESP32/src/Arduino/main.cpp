@@ -71,9 +71,14 @@ static uint32_t displayCount = 0;
 static uint32_t displayRemaining = 0;
 static uint32_t displayOvertime = 0;
 static uint8_t displayMode = 0;
-static bool timerBeepActive = false;
-static uint32_t timerBeepOffAt = 0;
+static uint8_t beepPulsesLeft = 0;    // pulses still to come after the current one
+static bool beepOn = false;
+static uint16_t beepPulseMs = 0;
+static uint32_t beepToggleAt = 0;
 static bool targetReachedBeeped = false;
+static bool linkLostWhileRunning = false;
+static bool alarmArmed = true;
+static uint32_t alarmClearSince = 0;
 static uint8_t encoderState = 0;
 static int8_t encoderSteps = 0;
 static bool encoderButtonStable = HIGH;
@@ -151,6 +156,22 @@ class LineWriter {
   char *buf_;
   uint8_t size_, len_;
 };
+
+// Buzzer patterns, played from loop() without blocking: `pulses` beeps of `pulseMs`, WAFFLE_BUZZER_GAP_MS apart.
+// A new pattern replaces one still playing.
+static void startBeep(uint8_t pulses, uint16_t pulseMs) {
+  beepPulsesLeft = pulses - 1; beepPulseMs = pulseMs; beepOn = true;
+  beepToggleAt = millis() + pulseMs;
+  digitalWrite(buzzer_pin, HIGH);
+}
+
+static void updateBeep(uint32_t now) {
+  if ((!beepOn && beepPulsesLeft == 0) || (int32_t)(now - beepToggleAt) < 0) return;
+  beepOn = !beepOn;
+  if (beepOn) beepPulsesLeft--;
+  beepToggleAt = now + (beepOn ? beepPulseMs : WAFFLE_BUZZER_GAP_MS);
+  digitalWrite(buzzer_pin, beepOn ? HIGH : LOW);
+}
 
 static void sendEvent(const char *event, const char *value = nullptr) {
   char payload[40];
@@ -350,10 +371,8 @@ static void handleFrame(char *line) {
   if (key != receivedKey) { receivedKey = key; TIMING("rx-mode", displayMode); TIMING("rx-remaining", displayRemaining); }
 #endif
   if (displayMode == 2 && previousDisplayMode != 2) {
-    timerBeepActive = true;
-    timerBeepOffAt = millis() + WAFFLE_BUZZER_BEEP_MS;
-    digitalWrite(buzzer_pin, HIGH);
-    nanoLog.println(F("[Nano] Bake timer elapsed; buzzer ON"));
+    startBeep(1, WAFFLE_BUZZER_BEEP_MS);
+    nanoLog.println(F("[Nano] Bake timer elapsed; long beep"));
   }
 
   // Synchronous response: ACK -> pending events -> IO telemetry
@@ -737,11 +756,7 @@ void loop() {
   const uint32_t now=millis();
   pollEncoder(now);
 
-  if (timerBeepActive && (int32_t)(now - timerBeepOffAt) >= 0) {
-    timerBeepActive = false;
-    digitalWrite(buzzer_pin, LOW);
-    nanoLog.println(F("[Nano] Timer buzzer OFF"));
-  }
+  updateBeep(now);
 
   // HIGH means the lid is closed (original PCB). For the other wiring the ESP32 turns the reported state round
   // ("Lid sensor inverted" on its Settings page); the Nano itself only passes the contact on.
@@ -784,11 +799,12 @@ void loop() {
 
   linkUp = haveCommandSeq && (now - lastHeartbeat < 2000);
   if (!linkUp) {
+    if (runRequested) linkLostWhileRunning = true;  // the heater stops unexpectedly: alarm (not when idle, e.g. an ESP32 update)
     runRequested = false;
     runInterlockLatch = true;
     heaterOn = false;
     digitalWrite(relay_pin, LOW);
-  }
+  } else linkLostWhileRunning = false;
   if (now-lastSample >= 500) {
     lastSample=now;
     warningPhase = !warningPhase;
@@ -798,10 +814,23 @@ void loop() {
     if (!runRequested) targetReachedBeeped = false;
     else if (!targetReachedBeeped && !faultSensor && temperatureC >= targetC) {
       targetReachedBeeped = true;
-      timerBeepActive = true;
-      timerBeepOffAt = now + WAFFLE_BUZZER_BEEP_MS;
-      digitalWrite(buzzer_pin, HIGH);
-      nanoLog.println(F("[Nano] Target temperature reached; buzzer ON"));
+      startBeep(2, WAFFLE_BUZZER_SHORT_MS);
+      nanoLog.println(F("[Nano] Target temperature reached; two short beeps"));
+    }
+    // Fault alarm: three short beeps when a fault appears, once, not repeated while it lasts. Faults: the sensor,
+    // the plate at the critical temperature (Settings maximum + 10 C, as the ESP32's overtemperature stop; here also
+    // without a run, e.g. a stuck relay) and the link to the ESP32 lost during a run. It rearms only after
+    // WAFFLE_BUZZER_ALARM_REARM_MS without a fault. Played after the setpoint beep, so it replaces that one.
+    const bool alarm = faultSensor || temperatureC >= limitMaxC + 10 || linkLostWhileRunning;
+    if (alarm) {
+      if (alarmArmed) {
+        alarmArmed = false;
+        startBeep(3, WAFFLE_BUZZER_SHORT_MS);
+        nanoLog.println(F("[Nano] Fault; three short beeps"));
+      }
+      alarmClearSince = now;
+    } else if (!alarmArmed && now - alarmClearSince >= WAFFLE_BUZZER_ALARM_REARM_MS) {
+      alarmArmed = true;
     }
     if (!linkUp || faultSensor || !runRequested) heaterOn=false;
     else if (temperatureC >= targetC + hysteresis) heaterOn=false;

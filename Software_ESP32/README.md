@@ -38,7 +38,7 @@ All screenshots show made-up sample data (network `HomeWiFi`, IP `192.168.1.50`,
 
 **Settings**
 
-<img src="img/settings.jpg" alt="Settings page: network and identity, login with admin user name and password, time synchronization with last sync, firmware upload, heating and protection, system actions, Save Settings button" width="700">
+<img src="img/settings.jpg" alt="Settings page: network and identity, login with admin user name and password, time synchronization with last sync, firmware upload, heating and protection, system actions with links to the API and metrics, Save Settings button" width="700">
 
 **Settings, dark theme**
 
@@ -72,8 +72,17 @@ The Nano switches the heater off immediately:
 - when it receives no valid command from the ESP32 for 2 seconds. A new, explicit
   start is then required; while disconnected the button can only stop.
 
-The buzzer beeps for 1 second the first time the setpoint is reached during a run
-(it rearms after STOP) and again when the bake time expires.
+The buzzer tells three things apart by rhythm (it is an active buzzer with a fixed
+pitch):
+
+- two short beeps: the setpoint is reached for the first time during a run (rearms
+  after STOP, or when the setpoint is raised above the plate's temperature);
+- one long beep (1 s): the bake time has expired;
+- three short beeps, once: a fault appears, i.e. a sensor fault, the plate at the
+  critical temperature (Settings maximum + 10 °C, also without a run, e.g. a stuck
+  relay) or the link to the ESP32 lost during a run. It does not repeat while the
+  fault lasts and beeps again only after 10 s without a fault, so testing on the
+  bench stays quiet. A lost link while idle (e.g. an ESP32 update) does not beep.
 
 The Nano's RGB LED (red D13, green D9, blue D8) shows the machine state. The RGB
 LED of the ESP32-C3 SuperMini Plus uses the same colours. The first matching row
@@ -136,7 +145,7 @@ with a short `304 Not Modified`. The dashboard polls the status every second,
 without the Settings values once the form is filled (`/api/status?live=1`), and
 downloads the activity log again only when it has new entries.
 
-The header has the logo (SVG, also the favicon), **Dashboard**, **Settings**, links to `/api/status` and `/metrics`,
+The header has the logo (SVG, also the favicon), **Dashboard**, **Settings**,
 the Nano link indicator, the language and theme switches and, with login on, the
 logout button.
 
@@ -320,7 +329,9 @@ installation so the ESP32 can import its EEPROM settings.
 | `WAFFLE_MIN_TEMPERATURE_FLOOR_C` | 19 °C, the lowest minimum Settings accept |
 | Bake time default / range | 30 s, 10–90 s |
 | `WAFFLE_ENCODER_EDIT_TIMEOUT_MS` | 10 000 ms |
-| `WAFFLE_BUZZER_BEEP_MS` | 1 000 ms |
+| `WAFFLE_BUZZER_BEEP_MS` | 1 000 ms, the long beep at the end of the bake |
+| `WAFFLE_BUZZER_SHORT_MS`, `WAFFLE_BUZZER_GAP_MS` | 150 ms / 150 ms, short beeps and the pause between them |
+| `WAFFLE_BUZZER_ALARM_REARM_MS` | 10 000 ms without a fault before the fault beeps can sound again |
 | `WAFFLE_DEBUG` | 0 (see logging) |
 | `WAFFLE_DEBUG_TIMING` | 0 (see logging) |
 | `WAFFLE_NANO_LOG` | 1 (Nano status messages on USB; see logging) |
