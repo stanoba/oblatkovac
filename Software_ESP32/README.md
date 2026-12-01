@@ -17,6 +17,10 @@ this project. Current firmware version: **0.3.0** (`include/firmware_version.h`)
 - [UART protocol](#uart-protocol)
 - [Logging and troubleshooting](#logging-and-troubleshooting)
 
+A two-page A4 user guide for operating the wafer maker is in [`manual/`](manual/):
+[English](manual/oblatkovac-guide-en.pdf), [Slovak](manual/oblatkovac-guide-sk.pdf)
+(rebuilt with `python manual/build_manual.py`).
+
 Hardware (schematic and PCB) is described in [`Hardware/`](../Hardware/), the
 enclosure in [`3D-models/`](../3D-models/).
 
