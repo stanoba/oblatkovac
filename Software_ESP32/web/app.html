@@ -30,6 +30,8 @@ svg.i{width:15px;height:15px;flex-shrink:0;fill:none;stroke:currentColor;stroke-
 .chip{border:1px solid var(--line);background:var(--subtle);border-radius:999px;padding:5px 10px;min-width:34px;height:30px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .chip:hover{border-color:var(--line2)}
 .chip.logout{color:var(--danger)}
+.chip.arm{color:var(--danger);border-color:var(--danger)}
+.chip .arm-t:not(:empty){margin-left:6px}
 .banner{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;border:1px solid var(--danger);border-radius:12px;background:var(--danger-soft);color:var(--danger);font-weight:700;font-size:13px;margin-bottom:14px}
 .stepper{display:flex;align-items:center;justify-content:space-between;background:var(--input);border:1px solid var(--line);border-radius:12px;padding:3px}
 .stepper button{width:36px;height:36px;border:1px solid var(--line);background:var(--surface);border-radius:9px;font-size:18px;font-weight:700;cursor:pointer;touch-action:manipulation;user-select:none}
@@ -180,6 +182,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
   </nav>
   <div class="right">
     <span id="conn" class="conn na authed"><span class="dot"></span><span id="connText">Nano<span class="st"> —</span></span></span>
+    <button id="resetStatsBtn" class="chip hidden" data-title="resetStats"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg><span class="arm-t"></span></button>
     <button id="langBtn" class="chip" title="SK / EN">SK</button>
     <button id="themeBtn" class="chip">☀</button>
     <a id="logoutBtn" class="chip logout hidden" href="/logout" data-title="logout"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></a>
@@ -396,6 +399,11 @@ function msg(id,text,bad){$(id).textContent=text;$(id).classList.toggle('bad',!!
 try{theme=localStorage.getItem('waffleTheme')||'auto'}catch(e){}
 const darkQuery=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){document.documentElement.dataset.theme=theme==='dark'||(theme==='auto'&&darkQuery.matches)?'dark':'light';$('themeBtn').textContent={light:'☀',dark:'☾',auto:'◐'}[theme]||'◐';$('themeBtn').title=tr('theme_'+theme)}
+/* two taps: the first arms the button for 4 s, the second zeroes statistics and counters; the graph stays */
+let resetTimer=0;
+function disarmReset(){clearTimeout(resetTimer);resetTimer=0;const b=$('resetStatsBtn');b.classList.remove('arm');b.querySelector('.arm-t').textContent=''}
+$('resetStatsBtn').onclick=async()=>{if(!resetTimer){$('resetStatsBtn').classList.add('arm');$('resetStatsBtn').querySelector('.arm-t').textContent=tr('resetStatsSure');resetTimer=setTimeout(disarmReset,4000);return}
+ disarmReset();try{await post('/api/reset-stats');evRev=-1;evAt=0;toast(tr('statsResetDone'));refresh()}catch(e){toast(tr('connectionError'),true)}};
 $('themeBtn').onclick=()=>{theme={light:'dark',dark:'auto',auto:'light'}[theme]||'light';try{localStorage.setItem('waffleTheme',theme)}catch(e){}applyTheme()};
 if(darkQuery.addEventListener)darkQuery.addEventListener('change',applyTheme);
 function translate(){document.documentElement.lang=lang;$$('[data-i18n]').forEach(e=>{if(words[e.dataset.i18n]!=null)e.textContent=words[e.dataset.i18n]});$$('[data-title]').forEach(e=>{e.title=tr(e.dataset.title);e.setAttribute('aria-label',e.title)});$$('[data-eye]').forEach(labelEye);$('langBtn').textContent=lang.toUpperCase();$('password').placeholder=tr('passwordKeep');$('ssid').placeholder=tr('ssidPlaceholder');applyTheme();render();renderLog();draw()}
@@ -411,7 +419,7 @@ $$('[data-eye]').forEach(b=>{b.innerHTML=EYE;b.onclick=()=>{const i=$(b.dataset.
 
 /* navigation */
 function pathView(){const p=location.pathname;return p==='/settings'?'settings':p==='/login'?'login':p==='/'?'dashboard':'wifi'}
-function show(v){view=v;for(const n of ['dashboard','settings','wifi','login'])$('view-'+n).classList.toggle('hidden',n!==v);$$('.tab[data-nav]').forEach(a=>a.classList.toggle('active',a.dataset.nav===v));$$('.authed').forEach(e=>e.classList.toggle('hidden',v==='login'));scrollTo(0,0);if(v==='wifi'){scan();render()}if(v==='dashboard'||v==='settings'){lastOk=Date.now();refresh();draw()}}
+function show(v){view=v;for(const n of ['dashboard','settings','wifi','login'])$('view-'+n).classList.toggle('hidden',n!==v);$$('.tab[data-nav]').forEach(a=>a.classList.toggle('active',a.dataset.nav===v));$$('.authed').forEach(e=>e.classList.toggle('hidden',v==='login'));$('resetStatsBtn').classList.toggle('hidden',v!=='dashboard');disarmReset();scrollTo(0,0);if(v==='wifi'){scan();render()}if(v==='dashboard'||v==='settings'){lastOk=Date.now();refresh();draw()}}
 $$('[data-nav]').forEach(a=>a.addEventListener('click',e=>{if(view==='login')return;e.preventDefault();const v=a.dataset.nav;history.pushState(null,'',v==='dashboard'?'/':'/'+v);show(v)}));
 addEventListener('popstate',()=>show(pathView()));
 
@@ -516,7 +524,7 @@ function renderDiag(){const d=st||{},none=lost||!st,na=v=>none?'N/A':v;
  let status=tr('statusOk'),cls='green';
  if(fetchError){status=fetchError;cls='red'}else if(!d.nanoOnline){status=tr('nanoDisconnectedErr');cls='red'}else if(d.fault){status=tr('sensorFaultErr');cls='red'}else if(d.safetyTrip){status=tr('hero_overtemp');cls='red'}else if(d.run)status=tr('heatingActive');
  $('diag').innerHTML=kv(tr('ipAddress'),na(d.ip||'—'))+kv(tr('nanoStatus'),na(tr(d.nanoOnline?'nanoOnline':'nanoOffline')),none?'':d.nanoOnline?'green':'red')
- +kv(tr('hostname'),na(d.hostname?d.hostname+(d.hostname.includes('.')?'':'.local'):'—'))+kv(tr('uptime'),na(dur(d.uptime)))
+ +kv(tr('hostname'),na(d.hostname?d.hostname+(d.hostname.includes('.')?'':'.local'):'—'))+kv(tr('uptime'),na(dur(d.realUptime!=null?d.realUptime:d.uptime)))
  +kv(tr('wifiSignal'),na(signal))+kv(tr('freeRam'),na(Math.round((d.freeHeap||0)/1024)+' KB ('+frag+'% frag)'))
  +kv(tr('wifiSsid'),na(d.wifiSsid||'—'))+kv(tr('cpuLoadTemp'),na((num(d.cpuLoad)?Number(d.cpuLoad).toFixed(1)+'%':'—')+(num(d.chipTemp)?' / '+Number(d.chipTemp).toFixed(1)+' °C':'')))
  +kv(tr('encoderMode'),none||!d.nanoOnline?'N/A':d.encoderMode==='time'?tr('encoderModeTime'):d.encoderMode==='temperature'?tr('encoderModeTemp'):'—')+kv(tr('statusError'),status,cls)
@@ -637,7 +645,7 @@ async function refresh(){if(busy||uploading||(view!=='dashboard'&&view!=='settin
  /* only a full answer may fill the form: saving clears `loaded` while a live request can still be on its way */
  try{const live=loaded,d=await get('/api/status'+(live?'?live=1':''));fetchError='';fails=0;lost=false;
   /* a smaller uptime means the device restarted, so the old history no longer fits */
-  if(d.uptime<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0;evRev=-1}seenUp=d.uptime;st=d;if(!live)populate(d);render();
+  const up=d.realUptime!=null?d.realUptime:d.uptime;if(up<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0;evRev=-1}seenUp=up;st=d;if(!live)populate(d);render();
   const now=Date.now();
   if(!histAt||now-histAt>=10000){const h=await get('/api/history?from='+lastPoint);for(const s of h.samples){samples.push(s);lastPoint=Math.max(lastPoint,s[0])}samples=samples.filter(s=>s[0]>=lastPoint-10800);histAt=now;chartMeta();draw();render()}
   if(!evAt||now-evAt>=5000){if(d.evRev==null||d.evRev!==evRev){const ev=await get('/api/events');log=ev.activities||[];heat=ev.heater||[];evRev=d.evRev}evAt=now;renderLog();draw()}

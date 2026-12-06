@@ -9,6 +9,7 @@
 #include "json_out.h"
 #include "nano_link.h"
 #include "net.h"
+#include "persist.h"
 #include "settings.h"
 #include "stats.h"
 #include "web_bundle.h"
@@ -94,6 +95,7 @@ static void handleSaveWifi() {
   prefs.putString("wifiPass", server.arg("pass"));
   Serial.printf("[ESP] Saved Wi-Fi network '%s'; rebooting\n", server.arg("ssid").c_str());
   server.send(200, "text/plain", "Saved. Restarting…");
+  persistSaveNow();
   delay(500);
   ESP.restart();
 }
@@ -400,6 +402,7 @@ static void handleSaveSettings() {
   const bool restart = netChanged || authChanged;
   server.send(200, "application/json", restart ? "{\"ok\":true,\"restarting\":true}" : "{\"ok\":true,\"restarting\":false}");
   if (restart) {
+    persistSaveNow();
     delay(250);
     ESP.restart();
   }
@@ -460,6 +463,7 @@ static void handleUpdateDone() {
     return;
   }
   server.send(200, "text/plain", "Update complete; rebooting");
+  persistSaveNow();
   delay(300);
   ESP.restart();
 }
@@ -486,6 +490,7 @@ static void handleRestart() {
   if (!authorized()) return;
   addActivity("device_restart");
   server.send(200, "application/json", "{\"ok\":true,\"restarting\":true}");
+  persistSaveNow();
   delay(250);
   ESP.restart();
 }
@@ -495,13 +500,24 @@ static void handleForgetWifi() {
   prefs.remove("ssid");
   prefs.remove("wifiPass");
   server.send(200, "application/json", "{\"ok\":true,\"restarting\":true}");
+  persistSaveNow();
   delay(250);
   ESP.restart();
+}
+
+// Test bake done: zeroes the statistics and counters, the graph stays.
+static void handleResetStats() {
+  if (!authorized()) return;
+  statsReset();
+  persistCountersNow();
+  persistRequest();
+  server.send(200, "application/json", "{\"ok\":true}");
 }
 
 static void handleFactoryReset() {
   if (!authorized()) return;
   prefs.clear();
+  persistErase();
   server.send(200, "application/json", "{\"ok\":true,\"restarting\":true}");
   delay(250);
   ESP.restart();
@@ -534,6 +550,7 @@ void webBegin() {
   server.on("/api/restart", HTTP_POST, handleRestart);
   server.on("/api/wifi/forget", HTTP_POST, handleForgetWifi);
   server.on("/api/factory-reset", HTTP_POST, handleFactoryReset);
+  server.on("/api/reset-stats", HTTP_POST, handleResetStats);
   server.on("/metrics", HTTP_GET, handleMetrics);
   server.on("/update", HTTP_GET, [] { redirectTo("/settings"); });
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);

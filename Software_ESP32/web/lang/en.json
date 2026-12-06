@@ -51,5 +51,6 @@
   "err_invalid_username":"Invalid user name (3–32 characters: letters, digits, . _ -).",
   "minTempSetting":"Minimum temperature (°C)","maxTempSetting":"Maximum temperature (°C)","tempRangeHint":"Allowed range {min}–{max} °C","lidInverted":"Lid sensor inverted","lidInvertedHint":"Turn on if the lid shows as open while it is closed","err_invalid_temperature_range":"Invalid temperature range: the minimum must be lower than the maximum, both within the allowed range.",
   "preset1Setting":"Preset 1 (°C)","preset2Setting":"Preset 2 (°C)","preset2Hint":"e.g. burning in the plates","presetTitle":"Set {value} °C, confirm with Save","err_invalid_preset":"Presets must lie between the minimum and maximum temperature.",
-  "evt_nano_rejected":"Nano rejected the settings (firmware versions do not match)"
+  "evt_nano_rejected":"Nano rejected the settings (firmware versions do not match)",
+  "evt_stats_reset":"Statistics reset","resetStats":"Reset statistics and counters (the graph stays)","resetStatsSure":"Really?","statsResetDone":"Statistics and counters reset"
 }

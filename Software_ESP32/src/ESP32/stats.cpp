@@ -18,12 +18,15 @@ uint32_t cycleN = 0, cycleSum = 0, cycleMin = 0, cycleMax = 0;
 
 static uint32_t bootMs = 0, lastSampleMs = 0, lastCycleDoneMs = 0;
 static const uint32_t kMaxCycleS = 300;  // a longer gap between two wafers is a break, not a cycle
-static Ring<uint32_t, 11> completedTimes;  // the last 11 bake ends give 10 intervals for the rate
-static Ring<uint32_t, 240> bakeLog;        // bake ends for the per-10-minute counts
+Ring<uint32_t, 11> completedTimes;
+Ring<uint32_t, 240> bakeLog;
+static uint32_t clockBaseS = 0;
 
 void statsBegin(uint32_t bootMillis) { bootMs = bootMillis; }
 void statsStartSampling(uint32_t now) { lastSampleMs = now; }
-uint32_t uptimeS() { return (millis() - bootMs) / 1000; }
+uint32_t bootUptimeS() { return (millis() - bootMs) / 1000; }
+uint32_t uptimeS() { return clockBaseS + bootUptimeS(); }
+void statsSetClockBase(uint32_t baseS) { clockBaseS = baseS; }
 
 void addActivity(const char *type, int32_t value) {
   Activity &a = activities.push();
@@ -83,6 +86,18 @@ void noteBakeTime(uint32_t nowS, uint32_t bakeS) {
   bakeDurationSum += bakeS;
   bakeDurationN++;
   completedTimes.push() = nowS;
+}
+
+void statsReset() {
+  completed = openingEvents = 0;
+  bakeDurationSum = lidOpenDurationSum = 0;
+  bakeDurationN = lidOpenDurationN = 0;
+  heaterOnMs = readyMs = stableMs = 0;
+  cycleN = cycleSum = cycleMin = cycleMax = 0;
+  lastCycleDoneMs = 0;  // the first wafer after the reset is not a cycle after the test one
+  completedTimes.clear();
+  bakeLog.clear();
+  addActivity("stats_reset");
 }
 
 float avgBake() { return bakeDurationN ? (float)bakeDurationSum / bakeDurationN : NAN; }

@@ -68,7 +68,7 @@ void writeStatus(ChunkedOut &o, bool live) {
   o.raw(",\"fault\":").boolean(sensorFault).raw(",\"run\":").boolean(runEnabled).raw(",\"count\":").u32(completed);
   o.raw(",\"remaining\":").u32(remainingS()).raw(",\"overtime\":").u32(overtimeS);
   o.raw(",\"bakeAvg\":").f1OrNull(avgBake()).raw(",\"openAvg\":").f1OrNull(avgOpen()).raw(",\"rate\":").f1OrNull(ratePerHour());
-  o.raw(",\"uptime\":").u32(uptimeS()).raw(",\"wifiConnected\":").boolean(wifiUp);
+  o.raw(",\"uptime\":").u32(uptimeS()).raw(",\"realUptime\":").u32(bootUptimeS()).raw(",\"wifiConnected\":").boolean(wifiUp);
   o.raw(",\"wifiSsid\":").str(wifiUp ? WiFi.SSID() : String(""));
   o.raw(",\"wifiRssi\":").i32(wifiUp ? WiFi.RSSI() : 0);
   o.raw(",\"ip\":\"").raw(ip.c_str()).raw("\",\"hostname\":").str(deviceHostname);
@@ -147,7 +147,7 @@ static ChunkedOut &metric(ChunkedOut &o, const char *name, const char *type, con
 
 void writeMetrics(ChunkedOut &o) {
   const bool wifiUp = WiFi.status() == WL_CONNECTED;
-  metric(o, "esp32_uptime_seconds", "counter", "Uptime since boot").u32(uptimeS()).ch('\n');
+  metric(o, "esp32_uptime_seconds", "counter", "Uptime since boot").u32(bootUptimeS()).ch('\n');
   metric(o, "esp32_heap_free_bytes", "gauge", "Free heap bytes").u32(ESP.getFreeHeap()).ch('\n');
   metric(o, "esp32_heap_total_bytes", "gauge", "Total heap bytes").u32(ESP.getHeapSize()).ch('\n');
   metric(o, "esp32_heap_min_free_bytes", "gauge", "Minimum free heap since boot").u32(ESP.getMinFreeHeap()).ch('\n');
@@ -165,7 +165,7 @@ void writeMetrics(ChunkedOut &o) {
   metric(o, "oblatkovac_lid_open", "gauge", "Lid open state").u32(lidClosed ? 0 : 1).ch('\n');
   metric(o, "oblatkovac_nano_link_up", "gauge", "Nano UART link state").u32(nanoUp ? 1 : 0).ch('\n');
   metric(o, "oblatkovac_completed_bakes_total", "counter", "Completed bakes since boot").u32(completed).ch('\n');
-  metric(o, "oblatkovac_open_events_total", "counter", "Lid opening events since boot").u32(openingEvents).ch('\n');
+  metric(o, "oblatkovac_open_events_total", "counter", "Lid opening events since boot or the last statistics reset").u32(openingEvents).ch('\n');
   metric(o, "oblatkovac_average_bake_duration_seconds", "gauge", "Average completed bake duration incl overtime")
       .f1(isnan(avgBake()) ? 0 : avgBake()).ch('\n');
   metric(o, "oblatkovac_average_lid_open_seconds", "gauge", "Average lid-open interval").f1(isnan(avgOpen()) ? 0 : avgOpen()).ch('\n');

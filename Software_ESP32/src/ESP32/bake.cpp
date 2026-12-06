@@ -1,6 +1,7 @@
 #include "bake.h"
 
 #include "nano_link.h"
+#include "persist.h"
 #include "settings.h"
 #include "stats.h"
 #include "timing.h"
@@ -35,6 +36,7 @@ bool stopRun(const char *activity, int32_t value) {
   initialPreheatDone = false;
   addHeaterEvent(uptimeS(), currentIndicatorState());
   addActivity(activity, value);
+  persistRequest();
   return true;
 }
 

@@ -215,6 +215,32 @@ replacement.
 Translations are in `web/lang/`, one JSON file per language with the same keys.
 The default language is English; the choice is stored on the ESP32.
 
+## Statistics and flash storage
+
+The header button next to the language switch (dashboard only, two taps: **Really?**
+appears for 4 s) zeroes the wafer counter (also on the OLED), averages, cycle times,
+rate, energy and stability, and adds "Statistics reset" to the log. The temperature
+graph, the heater bands and the log stay, and a running bake carries on. Use it after
+a test bake, before the real work starts.
+
+Statistics, history and log survive a restart or power loss:
+
+- **Counters** (about 100 bytes) go to NVS 5 s after a wafer, a lid opening or a
+  cycle was counted, and with every snapshot.
+- **History and logs** (about 13 KB) go to the `stats` partition: a ring of 8 slots
+  of 4 sectors; each snapshot goes to the next slot, with a sequence number and CRC32,
+  so an interrupted write leaves the previous snapshot valid. Written every 5 minutes
+  while a run is on (or after new log entries), at most 60 s after a stop or a
+  reset, and at once before a restart, settings change that restarts, or firmware
+  update (web or ArduinoOTA). A snapshot with a different format is ignored.
+- Wear: every sector is erased once per 8 snapshots; flash is rated for at least
+  100 000 erases, so about 800 000 snapshots, or 7 years of a snapshot every 5
+  minutes around the clock (more than 20 years at 8 hours a day).
+- After a power cut the graph shows a break where the device was off; the clock of
+  the statistics continues, and is corrected once NTP is synced. A power cut loses
+  at most the last 5 minutes of graph and log; the counters stay exact.
+- Factory reset erases the saved data too.
+
 ## Login and security
 
 Login is **disabled by default**. While it is disabled, anyone on the network can
@@ -319,7 +345,11 @@ a watchdog reset afterwards (esptool 4.9.0 is pinned for this).
   `pio run -e esp32c3_ota -t upload` (or `-e esp32c3_plus_ota`).
 
 ArduinoOTA runs only while the ESP32 is connected to a Wi-Fi network. The
-partition table has two OTA application slots.
+partition table has two OTA application slots and a 128 KB `stats` partition for
+the saved statistics (see *Statistics and flash storage*). A web or OTA update
+does not rewrite the partition table, so a device flashed before the `stats`
+partition existed must be flashed **once over USB** (`pio run -e esp32c3 -t upload`)
+to get it; until then only the counters are saved.
 
 Bench-check the UART link, thermostat and STOP behavior with the heater load
 disconnected before using the appliance. Flash the Nano first on a new
@@ -379,6 +409,7 @@ POST bodies are `application/x-www-form-urlencoded`, except the firmware upload.
 | `POST /api/save-settings` | All Settings page values | login |
 | `GET /api/password` | Saved password (empty while login is off) | login |
 | `POST /api/time-sync` | Synchronize time now | login |
+| `POST /api/reset-stats` | Zero the statistics and counters; graph, heater bands and log stay | login |
 | `POST /api/reconfigure-wifi`, `/api/restart`, `/api/wifi/forget`, `/api/factory-reset` | System actions | login |
 | `POST /update` (multipart field `firmware`) | Firmware upload; `GET` redirects to Settings | login |
 | `GET /login`, `POST /login` (`username`, `password`), `GET /logout` | Sessions | public |

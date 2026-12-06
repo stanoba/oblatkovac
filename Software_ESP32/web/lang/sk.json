@@ -51,5 +51,6 @@
   "err_invalid_username":"Neplatné meno správcu (3–32 znakov: písmená bez diakritiky, číslice, . _ -).",
   "minTempSetting":"Minimálna teplota (°C)","maxTempSetting":"Maximálna teplota (°C)","tempRangeHint":"Povolený rozsah {min}–{max} °C","lidInverted":"Obrátený snímač veka","lidInvertedHint":"Zapnite, ak sa veko zobrazuje ako otvorené, keď je zatvorené","err_invalid_temperature_range":"Neplatný rozsah teploty: minimum musí byť nižšie ako maximum, obe v povolenom rozsahu.",
   "preset1Setting":"Predvoľba 1 (°C)","preset2Setting":"Predvoľba 2 (°C)","preset2Hint":"napr. vypaľovanie platní","presetTitle":"Nastaviť {value} °C, potvrdiť tlačidlom Uložiť","err_invalid_preset":"Predvoľby musia byť medzi minimálnou a maximálnou teplotou.",
-  "evt_nano_rejected":"Nano odmietlo nastavenia (nezhodné verzie firmvéru)"
+  "evt_nano_rejected":"Nano odmietlo nastavenia (nezhodné verzie firmvéru)",
+  "evt_stats_reset":"Reset štatistík","resetStats":"Resetovať štatistiky a počítadlá (graf ostane)","resetStatsSure":"Naozaj?","statsResetDone":"Štatistiky a počítadlá vynulované"
 }

@@ -8,7 +8,7 @@
 // The ESP32 stops heating 10 °C above the maximum from Settings, so at most at WAFFLE_MAX_TEMPERATURE_C + 10 °C.
 #define WAFFLE_DEFAULT_TEMPERATURE_C 134 //134
 #define WAFFLE_MIN_TEMPERATURE_C 100     //100
-#define WAFFLE_MAX_TEMPERATURE_C 200     //200
+#define WAFFLE_MAX_TEMPERATURE_C 220     //200
 #define WAFFLE_MIN_TEMPERATURE_FLOOR_C 19
 // Defaults of the two preset buttons on the dashboard (adjustable in Settings): baking and burning in the plates.
 #define WAFFLE_PRESET1_TEMPERATURE_C WAFFLE_DEFAULT_TEMPERATURE_C

@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <esp_sntp.h>
 #include <time.h>
+#include "persist.h"
 #include "settings.h"
 
 bool apMode = false;
@@ -93,6 +94,7 @@ void netOtaTick() {
   if (!apMode && !arduinoOtaStarted && WiFi.status() == WL_CONNECTED) {
     if (authEnabled) ArduinoOTA.setPassword(uiPassword.c_str());
     ArduinoOTA.setHostname(deviceHostname.c_str());
+    ArduinoOTA.onStart([] { persistSaveNow(); });
     ArduinoOTA.begin();
     arduinoOtaStarted = true;
     Serial.println(F("[ESP] ArduinoOTA ready"));

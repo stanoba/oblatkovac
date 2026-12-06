@@ -15,6 +15,9 @@ class Ring {
     return slot;
   }
   uint16_t size() const { return count_; }
+  static constexpr uint16_t capacity() { return N; }
+  void clear() { head_ = 0; count_ = 0; }
+  T &at(uint16_t i) { return items_[(uint16_t)((head_ + N - count_ + i) % N)]; }
   const T &operator[](uint16_t i) const { return items_[(uint16_t)((head_ + N - count_ + i) % N)]; }
 
  private:

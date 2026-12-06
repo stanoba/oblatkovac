@@ -14,6 +14,7 @@
 #include "firmware_version.h"
 #include "nano_link.h"
 #include "net.h"
+#include "persist.h"
 #include "settings.h"
 #include "stats.h"
 #include "status_led.h"
@@ -29,6 +30,7 @@ void setup() {
   diagBegin();
   nanoLinkBegin();
   loadSettings();
+  persistBegin();
   configureTime();
   startNetwork();
   startSettingsImportWait();
@@ -56,6 +58,7 @@ void loop() {
   updateBake();
   updateGuards();
   statsSampleTick(now);
+  persistTick(now);
   nanoControlTick(now);
   diagLoopDone(loopStart);
 }
