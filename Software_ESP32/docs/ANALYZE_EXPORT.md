@@ -1,11 +1,11 @@
 ---
 name: oblatkovac-data-analysis
-description: Read and analyse a JSON export (oblatkovac-YYYY-MM-DD.json) from the Oblatkovac wafer maker controller; temperature regulation quality, deviation from the setpoint, wafer cycles, lid openings, sensor noise.
+description: Read and analyse a JSON export (oblatkovac-YYYY-MM-DD_HH-MM.json) from the Oblatkovac wafer maker controller; temperature regulation quality, deviation from the setpoint, wafer cycles, lid openings, sensor noise.
 ---
 
 # Analysing an Oblatkovac export
 
-Use this when you are given `oblatkovac-YYYY-MM-DD.json` (download icon above the chart on the controller's dashboard, `GET /api/export`) and asked what the data says.
+Use this when you are given `oblatkovac-YYYY-MM-DD_HH-MM.json` (download icon above the chart on the controller's dashboard, `GET /api/export`) and asked what the data says.
 
 ## What the device is
 
@@ -103,4 +103,4 @@ for s in ev.loc[ev["type"] == "lid_open", "sec"].head(5):
     print("lid_open at", s, "-> temp range", near["temp"].min(), near["temp"].max())
 ```
 
-Run it as `python script.py oblatkovac-YYYY-MM-DD.json`.
+Run it as `python script.py oblatkovac-YYYY-MM-DD_HH-MM.json`.

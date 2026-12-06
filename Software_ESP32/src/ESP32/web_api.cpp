@@ -187,7 +187,7 @@ static void sendExport() {
   if (!authorized()) return;
   struct tm tmNow;
   char name[48] = "oblatkovac-export.json";
-  if (getLocalTime(&tmNow, 0)) strftime(name, sizeof name, "oblatkovac-%Y-%m-%d.json", &tmNow);
+  if (getLocalTime(&tmNow, 0)) strftime(name, sizeof name, "oblatkovac-%Y-%m-%d_%H-%M.json", &tmNow);
   server.sendHeader("Content-Disposition", String("attachment; filename=\"") + name + "\"");
   server.sendHeader("Cache-Control", "no-store");
   beginStream("application/json");

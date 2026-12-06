@@ -254,8 +254,8 @@ Statistics, history and log survive a restart or power loss:
 ## Data export
 
 The download icon in the header of the temperature chart (dashboard) saves
-`oblatkovac-YYYY-MM-DD.json` (`GET /api/export`, login required, streamed, no secrets: no Wi-Fi
-or login passwords). It is meant for analysis, for example by an AI agent; give the agent
+`oblatkovac-YYYY-MM-DD_HH-MM.json` (`GET /api/export`, login required, streamed, no secrets: no Wi-Fi
+or login passwords; pretty-printed: one key per line, log entries and sample rows one per line). It is meant for analysis, for example by an AI agent; give the agent
 [docs/ANALYZE_EXPORT.md](docs/ANALYZE_EXPORT.md) with it, which explains the data, the pitfalls and a
 step-by-step analysis (it also works as an agent skill). Structure:
 
