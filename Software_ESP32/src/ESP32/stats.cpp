@@ -50,7 +50,8 @@ void addHeaterEvent(uint32_t sec, uint8_t state, bool baseline) {
 
 uint8_t currentIndicatorState() {
   if (!runEnabled) return 0;
-  return heaterOn ? 1 : (initialPreheatDone ? 2 : 0);
+  // 1 = heating (the whole preheat counts, also the moments the relay is off in the hysteresis band), 2 = holding.
+  return (heaterOn || !initialPreheatDone) ? 1 : 2;
 }
 
 // The temperature in a history sample is the median of the readings taken once a second over its 10 s, so a

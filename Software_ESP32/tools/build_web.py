@@ -9,6 +9,7 @@ PlatformIO runs it before each ESP32 build; it can also be run by hand:
     python tools/build_web.py
 """
 import gzip
+import json
 import hashlib
 import os
 
@@ -46,6 +47,12 @@ def build():
         text = "\n".join(line.strip() for line in f if line.strip())
     html = text.encode("utf-8")
     app = gzip.compress(html, compresslevel=9, mtime=0)
+    # The translations must be valid JSON and have the same keys in every language: a mistake fails the build.
+    keys = {code: set(json.loads(read_bytes("lang", code + ".json").decode("utf-8"))) for code in LANGUAGES}
+    first = keys[LANGUAGES[0]]
+    for code in LANGUAGES[1:]:
+        if keys[code] != first:
+            raise SystemExit("lang/%s.json and lang/%s.json differ in keys: %s" % (LANGUAGES[0], code, sorted(first ^ keys[code])))
     langs = {code: gzip.compress(read_bytes("lang", code + ".json"), compresslevel=9, mtime=0) for code in LANGUAGES}
     favicon = read_bytes("favicon.svg")
     digest = hashlib.sha1(app + b"".join(langs[c] for c in LANGUAGES) + favicon).hexdigest()[:16]

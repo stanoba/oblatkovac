@@ -2,9 +2,12 @@
 
 #include <ArduinoOTA.h>
 #include <DNSServer.h>
+#include <ESPmDNS.h>
 #include <WiFi.h>
 #include <esp_sntp.h>
 #include <time.h>
+#include "bake.h"
+#include "nano_link.h"
 #include "persist.h"
 #include "settings.h"
 
@@ -13,7 +16,7 @@ String setupApSsid;
 volatile uint32_t lastSyncEpoch = 0;
 
 static DNSServer dns;
-static bool arduinoOtaStarted = false, stationConnecting = false, stationWasConnected = false;
+static bool mdnsStarted = false, arduinoOtaStarted = false, stationConnecting = false, stationWasConnected = false;
 static uint32_t stationStartedMs = 0, apRetryMs = 0;
 
 static void onTimeSync(struct timeval *tv) { lastSyncEpoch = (uint32_t)tv->tv_sec; }
@@ -82,6 +85,11 @@ void netStationTick(uint32_t now) {
         WiFi.mode(WIFI_STA);
         Serial.println(F("[ESP] Home Wi-Fi is back; setup AP closed"));
       }
+      // The name http://<hostname>.local plus the "http" service, so network browsers list the appliance too.
+      if (!mdnsStarted && MDNS.begin(deviceHostname.c_str())) {
+        MDNS.addService("http", "tcp", 80);
+        mdnsStarted = true;
+      }
       configureTime();
       Serial.printf("[ESP] Wi-Fi connected, IP %s, RSSI %d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
     } else if (now - stationStartedMs >= 15000) {
@@ -123,7 +131,10 @@ void netOtaTick() {
   if (!apMode && !arduinoOtaStarted && WiFi.status() == WL_CONNECTED) {
     if (authEnabled) ArduinoOTA.setPassword(uiPassword.c_str());
     ArduinoOTA.setHostname(deviceHostname.c_str());
-    ArduinoOTA.onStart([] { persistSaveNow(); });
+    ArduinoOTA.onStart([] {
+      if (runEnabled && stopRun("run_stopped")) nanoSendNow();  // stop the heater first: the Nano would raise its link-lost alarm
+      persistSaveNow();
+    });
     ArduinoOTA.begin();
     arduinoOtaStarted = true;
     Serial.println(F("[ESP] ArduinoOTA ready"));

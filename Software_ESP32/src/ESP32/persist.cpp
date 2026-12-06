@@ -115,7 +115,7 @@ bool readSlot(uint32_t s, uint8_t *buf, Header &h) {
 }
 
 void restoreSnapshot() {
-  uint8_t *buf = (uint8_t *)malloc(kSlotBytes);
+  uint8_t *buf = jobPool;  // the shared slot buffer (allocated in persistBegin); no job is running yet
   if (!buf) return;
   Header best = {};
   int bestSlot = -1;
@@ -180,7 +180,6 @@ void restoreSnapshot() {
     eventRevision++;
     Serial.printf("[ESP] Restored %u samples, %u log entries from flash (snapshot %lu)\n", best.nHist, best.nAct, (unsigned long)best.seq);
   }
-  free(buf);
 }
 
 // The device was off for longer than the assumed gap: move what was restored back in time by the difference, as soon as

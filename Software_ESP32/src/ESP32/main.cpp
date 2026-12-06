@@ -52,6 +52,7 @@ void loop() {
   server.handleClient();
   pollNano();
   netOtaTick();
+  restartTick(millis());
   pollNano();
   const uint32_t now = millis();
   nanoStatusTick(now);

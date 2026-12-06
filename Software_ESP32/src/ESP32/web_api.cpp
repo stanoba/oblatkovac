@@ -60,6 +60,20 @@ static void sendApp() {
   server.send_P(200, "text/html; charset=utf-8", (PGM_P)WEB_APP_GZ, WEB_APP_GZ_LEN);
 }
 
+// A restart is scheduled and done from loop() a little later, so the HTTP answer has left the device first.
+static uint32_t restartAtMs = 0;
+static bool restartSave = true;
+void scheduleRestart(uint32_t delayMs, bool save) {
+  restartAtMs = millis() + delayMs;
+  if (!restartAtMs) restartAtMs = 1;
+  restartSave = save;
+}
+void restartTick(uint32_t now) {
+  if (!restartAtMs || (int32_t)(now - restartAtMs) < 0) return;
+  if (restartSave) persistSaveNow();
+  ESP.restart();
+}
+
 static void sendFavicon() {
   if (notModified()) return;
   server.send_P(200, "image/svg+xml", (PGM_P)WEB_FAVICON_SVG, WEB_FAVICON_SVG_LEN);
@@ -95,9 +109,7 @@ static void handleSaveWifi() {
   prefs.putString("wifiPass", server.arg("pass"));
   Serial.printf("[ESP] Saved Wi-Fi network '%s'; rebooting\n", server.arg("ssid").c_str());
   server.send(200, "text/plain", "Saved. Restarting…");
-  persistSaveNow();
-  delay(500);
-  ESP.restart();
+  scheduleRestart(500);
 }
 
 // Reading the language is open (the sign-in page needs it); saving it needs a login, except on the setup network.
@@ -403,11 +415,7 @@ static void handleSaveSettings() {
   // Network and login changes (including the ArduinoOTA password) take effect after a restart.
   const bool restart = netChanged || authChanged;
   server.send(200, "application/json", restart ? "{\"ok\":true,\"restarting\":true}" : "{\"ok\":true,\"restarting\":false}");
-  if (restart) {
-    persistSaveNow();
-    delay(250);
-    ESP.restart();
-  }
+  if (restart) scheduleRestart(500);
 }
 
 static void handleVersion() {
@@ -437,6 +445,7 @@ static void handleUpdateUpload() {
     otaUploadOk = false;
     otaUploadAllowed = isAuthenticated();
     if (!otaUploadAllowed) return;
+    if (runEnabled && stopRun("run_stopped")) nanoSendNow();  // stop the heater first: the Nano would raise its link-lost alarm
     if (Update.isRunning()) Update.abort();
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
     return;
@@ -465,9 +474,7 @@ static void handleUpdateDone() {
     return;
   }
   server.send(200, "text/plain", "Update complete; rebooting");
-  persistSaveNow();
-  delay(300);
-  ESP.restart();
+  scheduleRestart(500);
 }
 
 static void handleReconfigureWifi() {
@@ -492,9 +499,7 @@ static void handleRestart() {
   if (!authorized()) return;
   addActivity("device_restart");
   server.send(200, "application/json", "{\"ok\":true,\"restarting\":true}");
-  persistSaveNow();
-  delay(250);
-  ESP.restart();
+  scheduleRestart(500);
 }
 
 static void handleForgetWifi() {
@@ -502,9 +507,7 @@ static void handleForgetWifi() {
   prefs.remove("ssid");
   prefs.remove("wifiPass");
   server.send(200, "application/json", "{\"ok\":true,\"restarting\":true}");
-  persistSaveNow();
-  delay(250);
-  ESP.restart();
+  scheduleRestart(500);
 }
 
 // Test bake done: zeroes the statistics and counters, the graph stays.
@@ -521,8 +524,7 @@ static void handleFactoryReset() {
   prefs.clear();
   persistErase();
   server.send(200, "application/json", "{\"ok\":true,\"restarting\":true}");
-  delay(250);
-  ESP.restart();
+  scheduleRestart(500, false);  // the data was just erased: nothing to save
 }
 
 void webBegin() {

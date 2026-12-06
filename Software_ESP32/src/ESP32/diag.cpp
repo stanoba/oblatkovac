@@ -18,8 +18,7 @@ void diagBegin() { esp_register_freertos_idle_hook(idleHook); }
 void diagCpuTick(uint32_t now) {
   static uint32_t lastCpuCheckMs = 0;
   if (now - lastCpuCheckMs < 1000) return;
-  const uint32_t ticks = idleTicks;
-  idleTicks = 0;
+  const uint32_t ticks = __atomic_exchange_n(&idleTicks, 0u, __ATOMIC_RELAXED);  // read and clear in one step: no tick is lost
   if (ticks > maxIdleTicks) maxIdleTicks = ticks;
   if (maxIdleTicks > 0) {
     const float idlePercent = (float)ticks * 100.0f / (float)maxIdleTicks;

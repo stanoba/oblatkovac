@@ -262,9 +262,9 @@ static void flushPendingEvents() {
       encSendTries++;
     } else {
       pendingEncSteps = 0;  // gave up: the ESP32's value wins
-      encSendTries = 0;
     }
   }
+  if (pendingEncSteps == 0) encSendTries = 0;
 }
 
 static void rejectCommand(const char *seq, const char *reason, const char *command = nullptr) {
