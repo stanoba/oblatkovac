@@ -530,7 +530,8 @@ function renderDiag(){const d=st||{},none=lost||!st,na=v=>none?'N/A':v;
  +kv(tr('wifiSsid'),na(d.wifiSsid||'—'))+kv(tr('cpuLoadTemp'),na((num(d.cpuLoad)?Number(d.cpuLoad).toFixed(1)+'%':'—')+(num(d.chipTemp)?' / '+Number(d.chipTemp).toFixed(1)+' °C':'')))
  +kv(tr('encoderMode'),none||!d.nanoOnline?'N/A':d.encoderMode==='time'?tr('encoderModeTime'):d.encoderMode==='temperature'?tr('encoderModeTemp'):'—')+kv(tr('statusError'),status,cls)
  +kv(tr('resetReason'),na(d.resetReason||'—'))+kv(tr('chip'),na((d.chip||'ESP32-C3')+' ('+(d.cpuMhz||160)+' MHz)'))}
-function detail(a){const k={target_changed:'detail_temperature',temp_reached:'detail_temperature',overtemp_stop:'detail_temperature',nano_rejected:'detail_temperature',time_changed:'detail_duration',timer_done:'detail_duration',lid_closed:'detail_open_duration',bake_complete:'detail_bake_duration'}[a.type];return k?' · '+fill(k,a.value):''}
+const RESET_NAMES=['','power-on','external','software','panic','interrupt watchdog','task watchdog','watchdog','deep sleep','brownout','SDIO'];
+function detail(a){if(a.type==='device_boot')return ' · '+(RESET_NAMES[a.value]||a.value);const k={target_changed:'detail_temperature',temp_reached:'detail_temperature',overtemp_stop:'detail_temperature',nano_rejected:'detail_temperature',time_changed:'detail_duration',timer_done:'detail_duration',lid_closed:'detail_open_duration',bake_complete:'detail_bake_duration'}[a.type];return k?' · '+fill(k,a.value):''}
 function renderLog(){$('log').innerHTML=log.length?log.slice().reverse().map(a=>'<div><time>'+(a.epoch?clock(a.epoch):'T+'+secs(a.sec))+'</time><b>'+esc(tr('evt_'+a.type)+detail(a))+'</b><small>'+(st?ago(st.uptime-a.sec):'')+'</small></div>').join(''):'<div><b>'+esc(tr('noActivities'))+'</b></div>'}
 
 /* chart: temperature, lid square wave, heating state band */

@@ -196,7 +196,8 @@ void writeExport(ChunkedOut &o) {
   o.raw(",\n    \"clockNowS\": ").u32(clockNow).raw(",\n    \"realUptimeS\": ").u32(bootUptimeS());
   o.raw(",\n    \"epochAtClock0\": ");
   if (synced) o.u32(epoch0); else o.raw("null");
-  o.raw(",\n    \"sampleIntervalS\": 10,\n    \"notes\": [\n");
+  o.raw(",\n    \"sampleIntervalS\": 10,\n    \"limits\": {\"samples\": ").u32(history.capacity()).raw(", \"activities\": ").u32(activities.capacity());
+  o.raw(", \"heaterEvents\": ").u32(heaterEvents.capacity()).raw("},\n    \"notes\": [\n");
   static const char *const kNotes[] = {
       "Times: 'sec' is seconds on the device's statistics clock, which continues across restarts. Unix time = epochAtClock0 + sec when epochAtClock0 is not null.",
       "samples.rows has one row per 10 s while the device ran, newest last, at most 3 hours (1080 rows). Columns are described in meta.columns.",
@@ -205,7 +206,7 @@ void writeExport(ChunkedOut &o) {
       "err = temp - set in degrees C. meanErrorC in 'deviation' is the average of err over rows with run = 1; positive means hotter than the setpoint.",
       "heater codes: 0 idle (not running or not yet preheated), 1 heating (relay on), 2 ready (preheated; relay may cycle to hold the setpoint).",
       "lid = 1 means the lid was open at the sample or opened at some point within its 10 s.",
-      "events.activities are log entries (type, value) in time order; events.heater are heater state changes with a baseline flag.",
+      "events.activities are log entries (type, value) in time order; events.heater are heater state changes (baseline = true is the first state reported after the device started, not a real switch). meta.limits are the buffer sizes: when a list is that long, its oldest entries were dropped.",
       "Statistics count since the last statistics reset; history and events survive restarts. null means not available. How to analyse this file: docs/ANALYZE_EXPORT.md in the Oblatkovac repository."};
   for (uint8_t i = 0; i < sizeof(kNotes) / sizeof(kNotes[0]); i++) {
     if (i) o.raw(",\n");

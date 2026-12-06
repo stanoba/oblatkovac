@@ -12,6 +12,7 @@
 #include "build_info.h"
 #include "diag.h"
 #include "firmware_version.h"
+#include <esp_system.h>
 #include "nano_link.h"
 #include "net.h"
 #include "persist.h"
@@ -31,6 +32,7 @@ void setup() {
   nanoLinkBegin();
   loadSettings();
   persistBegin();
+  addActivity("device_boot", (int32_t)esp_reset_reason());  // value: esp_reset_reason_t, e.g. 1 power-on, 3 software
   configureTime();
   startNetwork();
   startSettingsImportWait();

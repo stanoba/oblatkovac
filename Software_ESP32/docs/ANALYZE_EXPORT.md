@@ -30,9 +30,9 @@ Repository: <https://github.com/stanoba/oblatkovac> (branch `dev` has the newest
 
 | Key | Content |
 |---|---|
-| `meta` | format, firmware, export time, `epochAtClock0`, `sampleIntervalS` (10), `units`, `columns` (one-line description of every sample column), `notes` |
+| `meta` | format, firmware, export time, `epochAtClock0`, `sampleIntervalS` (10), `limits` (buffer sizes: samples 1080, activities 100, heater events 200; a list that long has lost its oldest entries), `units`, `columns` (one-line description of every sample column), `notes` |
 | `settings` | `target`, `duration` (bake time s), `minTemp`/`maxTemp`, presets, `coilW` (heater W), `autoOffMin`, `safeTemp` |
-| `stats` | counters since the **last statistics reset**: `completed`, `openingEvents`, `bakeAvgS`, `lidOpenAvgS`, `ratePerHour`, `cycleAvgS/MinS/MaxS`, `heaterOnS`, `readyS`, `energyWh`, `stabilityPct`, `per10` |
+| `stats` | counters since the **last statistics reset**: `completed`, `openingEvents`, `bakeAvgS`, `lidOpenAvgS`, `ratePerHour`, `cycleAvgS/MinS/MaxS`, `heaterOnS`, `readyS`, `energyWh`, `stabilityPct` (share of the time in state "ready" that the temperature was within 5 °C of the setpoint), `per10` (wafers completed in each of the last six 10-minute windows, oldest first) |
 | `deviation` | device-side summary of `err` for `running` (run = 1) and `ready` (heater state 2): `count`, `meanErrorC`, `sdErrorC`, `maxOverC`, `maxUnderC` |
 | `events.activities` | log: `{sec, epoch, type, value}` in time order |
 | `events.heater` | heater state changes `{sec, state, baseline}` |
@@ -48,7 +48,7 @@ Sample columns: `sec, epoch, temp, min, max, sd, n, set, err, heater, lid, run`.
 - `run`: 1 while a run is on.
 - `temp = null`: a gap (sensor fault, or the device was off between two snapshots); heater, lid, run are 0 there.
 
-Activity types you will meet: `run_started`, `run_stopped`, `heater_on`, `heater_off`, `temp_reached`, `lid_open`, `lid_closed` (value = seconds the lid was open, whole seconds, so 0 means under 1 s), `timer_done` (value = set bake time), `bake_complete` (value = seconds from countdown start to opening, including overtime), `target_changed`, `time_changed`, `stats_reset`, `auto_off`, `overtemp_stop`, `device_restart`.
+Activity types you will meet: `run_started`, `run_stopped`, `heater_on`, `heater_off`, `temp_reached`, `lid_open`, `lid_closed` (value = seconds the lid was open, whole seconds, so 0 means under 1 s), `timer_done` (value = set bake time), `bake_complete` (value = seconds from countdown start to opening, including overtime), `target_changed`, `time_changed`, `stats_reset`, `auto_off`, `overtemp_stop`, `device_restart` (restart requested from the web), `device_boot` (written at every start; value = ESP32 reset reason: 1 power-on, 2 external, 3 software, 4 panic, 5 interrupt watchdog, 6 task watchdog, 7 watchdog, 9 brownout).
 
 ## Pitfalls
 
@@ -59,6 +59,9 @@ Activity types you will meet: `run_started`, `run_stopped`, `heater_on`, `heater
 5. `sd`, `min`, `max` describe noise **within** a window. Large spread with a normal median means a few bad readings (electrical interference, often from a USB-powered Nano, relay switching or the lid/sensor cable), not a real temperature swing.
 6. Plate temperature is what the thermistor reads; it is not the batter temperature or the wafer quality.
 7. `epoch` from an unsynced clock is null; fall back to `sec`.
+8. `events.heater` entries with `baseline: true` are the first state reported after the device started, not a relay switch.
+9. Log entries can come from before a firmware update or from an earlier configuration (the log survives restarts). A `device_boot` event marks every start, and `value` tells power-cut (1, 9) from software restart (3) or crash (4 to 7). Do not blame today's firmware for entries before the last `device_boot` without checking `meta.firmware` and the date.
+10. The activity log holds only the last 100 entries; if `len(activities) == meta.limits.activities`, the start of the session is missing.
 
 ## How to analyse
 
@@ -85,6 +88,11 @@ ev = pd.DataFrame(d["events"]["activities"])
 heat = pd.DataFrame(d["events"]["heater"])
 
 print("rows", len(df), "gaps", int(df["temp"].isna().sum()), "windows with n<10:", int((df["n"] < 10).sum()))
+lim = d["meta"].get("limits", {})
+if len(ev) >= lim.get("activities", 100):
+    print("WARNING: the activity log is full, the start of the session is missing")
+boots = ev[ev["type"] == "device_boot"]
+print("device starts in the log:", [(int(r.sec), int(r.value)) for r in boots.itertuples()])
 
 ready = df[(df["run"] == 1) & (df["heater"] == 2) & df["temp"].notna()]
 print("ready: n=%d mean err=%.2f sd=%.2f max over=%.2f max under=%.2f" % (
@@ -96,7 +104,10 @@ print("window spread: median %.1f C, worst %.1f C, windows over 5 C: %d" % (
 
 done = ev[ev["type"] == "bake_complete"]
 cycles = done["sec"].diff().dropna()
-print("wafers", len(done), "cycle s: mean %.1f min %d max %d" % (cycles.mean(), cycles.min(), cycles.max()))
+cycles = cycles[cycles <= 300]  # the device treats a longer gap between wafers as a break, not a cycle
+print("wafers", len(done))
+if len(cycles):
+    print("cycle s: mean %.1f min %d max %d" % (cycles.mean(), cycles.min(), cycles.max()))
 
 for s in ev.loc[ev["type"] == "lid_open", "sec"].head(5):
     near = df[(df["sec"] >= s) & (df["sec"] <= s + 20)]
