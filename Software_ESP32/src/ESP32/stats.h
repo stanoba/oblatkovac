@@ -14,6 +14,8 @@ extern Ring<Activity, 100> activities;
 extern Ring<HeaterEvent, 200> heaterEvents;
 // Grows with every new activity or heater event, so the web UI can skip /api/events while nothing changed.
 extern uint32_t eventRevision;
+// Set when the lid opens; the next history sample then shows the lid open even if it closed again within the 10 s.
+extern bool lidOpenedSinceSample;
 // Bake ends: the last 11 give 10 intervals for the rate, the last 240 the per-10-minute counts. Times are in uptimeS().
 extern Ring<uint32_t, 11> completedTimes;
 extern Ring<uint32_t, 240> bakeLog;

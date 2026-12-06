@@ -80,6 +80,7 @@ static void parseTelemetry(char *&save) {
   }
   if (wasClosed && !lidClosed) {
     lidOpenStartMs = millis();
+    lidOpenedSinceSample = true;
     openingEvents++;
     addActivity("lid_open");
     if (bakeState == 2) {

@@ -9,6 +9,7 @@ Ring<Sample, 1080> history;
 Ring<Activity, 100> activities;
 Ring<HeaterEvent, 200> heaterEvents;
 uint32_t eventRevision = 0;
+bool lidOpenedSinceSample = false;
 
 uint32_t completed = 0, openingEvents = 0;
 uint64_t bakeDurationSum = 0, lidOpenDurationSum = 0;
@@ -55,7 +56,8 @@ static void addSample() {
   s.temp10 = isnan(tempC) ? -32768 : (int16_t)(tempC * 10);
   s.set10 = (int16_t)(targetC * 10);
   s.heater = currentIndicatorState();
-  s.lid = lidClosed ? 0 : 1;
+  s.lid = (!lidClosed || lidOpenedSinceSample) ? 1 : 0;
+  lidOpenedSinceSample = false;
   s.run = runEnabled ? 1 : 0;
 }
 

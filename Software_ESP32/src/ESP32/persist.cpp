@@ -164,7 +164,7 @@ void restoreSnapshot() {
       Sample &m = history.push();
       m.sec = restoreClock;
       m.temp10 = -32768;
-      m.set10 = 0;
+      m.set10 = history.size() > 1 ? history[history.size() - 2].set10 : (int16_t)(targetC * 10);  // keep the target line flat
       m.heater = m.lid = m.run = 0;
     }
     restoredEpoch = best.epoch;
