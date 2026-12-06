@@ -13,6 +13,7 @@ static const uint8_t kLedPin = 8;
 // SuperMini Plus: WS2812 RGB LED. The first matching row wins, so a fault always shows and a run is not hidden
 // by Wi-Fi trouble (after 15 s without Wi-Fi the setup network stays on until the next restart):
 //   Nano offline, sensor fault or overtemperature stop   red, blinking every 250 ms
+//   emergency shutdown by the auto-off (60 s)            white, blinking every 125 ms
 //   run: overtime, the wafer is done                     green, blinking every 500 ms
 //   run: baking (countdown)                              yellow
 //   run: ready, preheated and waiting for the lid        green
@@ -31,6 +32,7 @@ static const Rgb kBlue = {0, 0, 255};
 static const Rgb kDimBlue = {0, 0, 64};
 static const Rgb kYellow = {255, 160, 0};
 static const Rgb kPurple = {180, 0, 255};
+static const Rgb kWhite = {255, 255, 255};
 
 static Rgb shown = kOff;
 static bool shownOnce = false;
@@ -58,6 +60,9 @@ void statusLedTick(uint32_t now) {
   if (!nanoUp || sensorFault || safetyTrip) {
     color = kRed;
     blinkMs = 250;
+  } else if (autoOffAlarmActive()) {
+    color = kWhite;
+    blinkMs = 125;
   } else if (runEnabled) {
     if (bakeState == 2) {
       color = kGreen;
@@ -94,7 +99,13 @@ void statusLedBegin() {
 }
 
 void statusLedTick(uint32_t now) {
-  if (!apMode && WiFi.status() == WL_CONNECTED) {
+  if (autoOffAlarmActive()) {  // emergency shutdown by the auto-off: fast blinking, faster than any Wi-Fi state
+    if (now - lastWifiLedMs >= 80) {
+      lastWifiLedMs = now;
+      wifiLedState = !wifiLedState;
+      setWifiLed(wifiLedState);
+    }
+  } else if (!apMode && WiFi.status() == WL_CONNECTED) {
     if (!wifiLedState) {
       wifiLedState = true;
       setWifiLed(true);

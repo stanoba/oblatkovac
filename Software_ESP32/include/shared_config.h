@@ -26,6 +26,9 @@
 #define WAFFLE_BUZZER_GAP_MS 150UL
 // A fault beeps again only after it has been gone this long, so a loose sensor that flickers does not keep beeping.
 #define WAFFLE_BUZZER_ALARM_REARM_MS 10000UL
+// Emergency shutdown by the inactivity auto-off: the ESP32 status LED signals it this long, until a run starts
+// or the Start/Stop button is pressed; the Nano plays three long beeps once.
+#define WAFFLE_AUTO_OFF_ALARM_MS 60000UL
 #define WAFFLE_DEBUG 0  // Set to 1 to print verbose UART frame diagnostics.
 #define WAFFLE_DEBUG_TIMING 0  // Set to 1 to log lid -> countdown -> display timing.
 // Nano status messages on USB serial ("[Nano] Heater relay ON" and so on). Set to 0 to leave them out:

@@ -9,6 +9,10 @@ extern bool initialPreheatDone;    // the setpoint has been reached since the ru
 extern uint32_t bakeElapsedS, overtimeS;
 extern bool safetyTrip;            // the run was stopped for overtemperature
 extern uint32_t lastLidActivityMs; // for auto-off
+// The run was stopped by the inactivity auto-off (emergency shutdown): true for WAFFLE_AUTO_OFF_ALARM_MS or until
+// a run starts or the Start/Stop button is pressed. Drives the ESP32 LED and the Nano's buzzer.
+bool autoOffAlarmActive();
+void clearAutoOffAlarm();
 
 // Starts a run if the Nano is online and the sensor is fine; logs it. Returns false when refused.
 bool startRun();
@@ -17,9 +21,6 @@ bool startRun();
 bool stopRun(const char *activity, int32_t value = 0);
 // The Nano link was lost: ends the run without a log entry.
 void abortRunNanoLost();
-// The set temperature is about to change. A setpoint raised above the plate's temperature means the plate is no
-// longer preheated, so the dashboard stops showing "ready" and the countdown waits until the new setpoint is reached.
-void noteTargetChange(int newTarget);
 // Ends a countdown or overtime without counting a wafer; the run goes on.
 void cancelBake();
 

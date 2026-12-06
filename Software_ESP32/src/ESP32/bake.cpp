@@ -11,6 +11,14 @@ uint8_t bakeState = 0;
 bool initialPreheatDone = false;
 uint32_t bakeElapsedS = 0, overtimeS = 0;
 bool safetyTrip = false;
+static uint32_t autoOffAlarmUntilMs = 0;  // 0 = no alarm
+
+bool autoOffAlarmActive() {
+  if (autoOffAlarmUntilMs && (int32_t)(millis() - autoOffAlarmUntilMs) >= 0) autoOffAlarmUntilMs = 0;
+  return autoOffAlarmUntilMs != 0;
+}
+
+void clearAutoOffAlarm() { autoOffAlarmUntilMs = 0; }
 uint32_t lastLidActivityMs = 0;
 
 // Set while the lid is open with a preheated plate (batter can be poured); closing it then starts the countdown.
@@ -21,6 +29,7 @@ static uint32_t bakeStartedMs = 0;
 bool startRun() {
   if (!nanoUp || sensorFault) return false;
   runEnabled = true;
+  clearAutoOffAlarm();
   initialPreheatDone = (!isnan(tempC) && tempC >= targetC);
   addHeaterEvent(uptimeS(), currentIndicatorState());
   addActivity("run_started");
@@ -38,11 +47,6 @@ bool stopRun(const char *activity, int32_t value) {
   addActivity(activity, value);
   persistRequest();
   return true;
-}
-
-// Called before targetC changes. Unknown temperature counts as below the new setpoint.
-void noteTargetChange(int newTarget) {
-  if (newTarget > targetC && !(tempC >= newTarget)) initialPreheatDone = false;
 }
 
 void cancelBake() {
@@ -144,6 +148,7 @@ void updateGuards() {
     safetyTrip = true;
     stopForSafety("overtemp_stop", (int32_t)lroundf(tempC));
   } else if (runEnabled && autoOffMin > 0 && now - lastLidActivityMs >= (uint32_t)autoOffMin * 60000UL) {
+    autoOffAlarmUntilMs = (now + WAFFLE_AUTO_OFF_ALARM_MS) | 1;  // |1: never 0
     stopForSafety("auto_off", autoOffMin);
   }
   wasRun = runEnabled;

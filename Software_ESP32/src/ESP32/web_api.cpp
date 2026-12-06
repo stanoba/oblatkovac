@@ -200,7 +200,6 @@ static void handleSet() {
   }
   if (targetC != t) {
     addActivity("target_changed", t);
-    noteTargetChange(t);
   }
   if (durationS != d) addActivity("time_changed", d);
   targetC = t;
@@ -330,7 +329,6 @@ static void handleSaveSettings() {
     // The set temperature moves into the new range; the Nano gets range and setting with the next SET.
     const int clamped = constrain(targetC, minTempC, maxTempC);
     if (clamped != targetC) {
-      noteTargetChange(clamped);
       targetC = clamped;
       prefs.putInt("target", targetC);
       addActivity("target_changed", targetC);

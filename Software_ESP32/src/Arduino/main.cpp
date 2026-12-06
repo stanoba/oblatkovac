@@ -77,6 +77,7 @@ static uint8_t beepLongMask = 0;      // bit i set: pulse i is long
 static bool beepOn = false;
 static uint32_t beepToggleAt = 0;
 static bool targetReachedBeeped = false;
+static bool lastAutoOffAlarm = false;  // the auto-off flag of the last STATE, to beep on its rising edge
 static bool linkLostWhileRunning = false;
 // Fault alarms, in order of priority: overtemperature, sensor, link lost during a run.
 static bool alarmArmed[3] = {true, true, true};
@@ -89,6 +90,11 @@ static uint32_t encoderButtonChangedAt = 0;
 // Encoder button: a short press (acts on release) changes the edit mode, holding it shows the ESP32 IP address.
 static const uint16_t kShortPressMaxMs = 1000;
 static const uint16_t kIpHoldMs = 3000;
+static const uint16_t kResetHoldMs = 10000;  // held this long (the IP screen shows from 3 s on): reset statistics and counters
+static const uint16_t kResetWarnMs = 8000;   // from here the display says that the counters are about to be reset
+static uint8_t resetScreen = 0;              // 0 none, 1 holding towards the reset, 2 reset done
+static uint32_t resetDoneUntilMs = 0;        // 0 = not shown
+static bool resetHoldArmed = false;          // the current press may still reach kResetHoldMs
 static const uint16_t kIpScreenMs = 5000;
 static uint32_t encoderPressStartedMs = 0;
 static uint32_t ipScreenShownMs = 0;
@@ -113,6 +119,7 @@ static int8_t pendingEncSteps = 0;
 static bool pendingMode = false;
 static bool pendingStart = false;
 static bool pendingStop = false;
+static bool pendingResetStats = false;  // encoder button held for kResetHoldMs
 
 static bool validFrame(char *line) {
   uint8_t calc = 0, got = 0;
@@ -238,6 +245,10 @@ static void flushPendingEvents() {
     sendEvent("START");
     pendingStart = false;
   }
+  if (pendingResetStats) {
+    sendEvent("RESETSTATS");
+    pendingResetStats = false;
+  }
   // pendingMode is now handled locally on Nano (encoder edit mode cycles 0->1->2->0)
   pendingMode = false;
   // Sync the final absolute values so the ESP32 does not have to infer which
@@ -260,12 +271,9 @@ static void rejectCommand(const char *seq, const char *reason, const char *comma
   sendAck(seq, false);
 }
 
-// Changes the set temperature. A setpoint raised above the plate's temperature beeps again once it is reached and
-// turns the RGB LED from green back to red, as the ESP32 drops its "preheated" state.
-static void setTarget(int newTarget) {
-  if (newTarget > targetC && !(temperatureC >= newTarget)) targetReachedBeeped = false;
-  targetC = newTarget;
-}
+// Changes the set temperature. Raising it during a run does not start the preheating again: "ready" and the
+// setpoint beep belong to the run, as on the ESP32; the heater simply heats to the new value.
+static void setTarget(int newTarget) { targetC = newTarget; }
 
 // Reads the temperature range at the end of STATE and SET. Older ESP32 firmware sends none: the compiled defaults
 // apply, so the link keeps working until both boards are updated. False when it is outside the compiled bounds.
@@ -343,6 +351,7 @@ static void handleFrame(char *line) {
   char *ipField = strtok_r(nullptr, ",", &save);  // IP and range are optional: older ESP32 firmware leaves them out
   char *lo = strtok_r(nullptr, ",", &save);
   char *hi = strtok_r(nullptr, ",", &save);
+  char *autoOffField = strtok_r(nullptr, ",", &save);  // 1 while the ESP32 signals an auto-off shutdown; optional
   if (!(t && d && run && count && remaining && overtime && mode)) { rejectCommand(seq, "missing_state_field"); return; }
   int newMin = 0, newMax = 0;
   if (!parseTempRange(lo, hi, newMin, newMax)) { rejectCommand(seq, "value_out_of_range", cmd); return; }
@@ -380,6 +389,12 @@ static void handleFrame(char *line) {
   const uint32_t key = ((uint32_t)displayMode << 24) | displayRemaining;
   if (key != receivedKey) { receivedKey = key; TIMING("rx-mode", displayMode); TIMING("rx-remaining", displayRemaining); }
 #endif
+  const bool autoOffAlarm = autoOffField && atoi(autoOffField) != 0;
+  if (autoOffAlarm && !lastAutoOffAlarm) {
+    startBeep(3, 0b111);  // emergency shutdown by the auto-off: three long beeps
+    nanoLog.println(F("[Nano] Auto-off shutdown; three long beeps"));
+  }
+  lastAutoOffAlarm = autoOffAlarm;
   if (displayMode == 2 && previousDisplayMode != 2) {
     startBeep(1, 0b1);
     nanoLog.println(F("[Nano] Bake timer elapsed; long beep"));
@@ -463,12 +478,17 @@ static void pollEncoder(uint32_t now) {
     if (encoderButtonStable == LOW) {
       encoderPressStartedMs = now;
       encoderPressPending = true;
+      resetHoldArmed = true;
       if (ipScreenActive) {  // a press only closes the IP screen
         ipScreenActive = false;
         encoderPressPending = false;
+        resetHoldArmed = false;
         displayNeedsUpdate = true;
       }
-    } else if (encoderPressPending) {
+    } else {
+      resetHoldArmed = false;
+    }
+    if (encoderButtonStable == HIGH && encoderPressPending) {
       encoderPressPending = false;
       if (now - encoderPressStartedMs < kShortPressMaxMs) {
         // Cycle: 0 (idle) -> 1 (temp) -> 2 (time) -> 0 (idle)
@@ -487,7 +507,28 @@ static void pollEncoder(uint32_t now) {
     ipScreenShownMs = now;
     displayNeedsUpdate = true;
   }
-  if (ipScreenActive && now - ipScreenShownMs >= kIpScreenMs) {
+  if (resetHoldArmed && encoderButtonStable == LOW && now - encoderPressStartedMs >= kResetHoldMs) {
+    resetHoldArmed = false;  // once per press
+    if (linkUp) {
+      pendingResetStats = true;
+      startBeep(3, 0);  // statistics and counters are being reset
+      nanoLog.println(F("[Nano] Encoder held 10 s: statistics reset requested"));
+    } else {
+      startBeep(1, 0b1);  // no link to the ESP32: nothing was reset
+    }
+    ipScreenActive = false;
+    resetDoneUntilMs = (now + 2000UL) | 1;
+    displayNeedsUpdate = true;
+  }
+  {
+    uint8_t next = 0;
+    if (resetHoldArmed && encoderButtonStable == LOW && now - encoderPressStartedMs >= kResetWarnMs) next = 1;
+    else if (resetDoneUntilMs && (int32_t)(now - resetDoneUntilMs) < 0) next = 2;
+    else resetDoneUntilMs = 0;
+    if (next != resetScreen) { resetScreen = next; displayNeedsUpdate = true; }
+  }
+  // While the button is still held the IP screen stays: it disappears only at the reset (10 s) or on release plus 5 s.
+  if (ipScreenActive && now - ipScreenShownMs >= kIpScreenMs && !(resetHoldArmed && encoderButtonStable == LOW)) {
     ipScreenActive = false;
     displayNeedsUpdate = true;
   }
@@ -622,6 +663,19 @@ static void drawMainScreen() {
 static uint8_t decimalDigits(uint8_t value) { return value >= 100 ? 3 : (value >= 10 ? 2 : 1); }
 
 // Longest address is 15 characters of 7 px = 105 px.
+// From 8 s of holding the encoder button until the reset at 10 s, then for 2 s after it.
+static void drawResetScreen() {
+  oled.setFont(u8g2_font_7x14B_tr);
+  if (resetScreen == 1) {
+    oled.setCursor(15, 26); oled.print(F("Reset counters"));
+    oled.setFont(u8g2_font_6x10_tr);
+    oled.setCursor(25, 48); oled.print(F("keep holding..."));
+  } else {
+    oled.setCursor(36, 26); oled.print(F("Counters"));
+    oled.setCursor(43, 46); oled.print(F("reset OK"));
+  }
+}
+
 static void drawIpScreen() {
   oled.setFont(u8g2_font_7x14B_tr);
   oled.setCursor(36, 20); oled.print(F("ESP32 IP"));
@@ -646,6 +700,7 @@ static void renderDisplay() {
     if (faultSensor) drawSensorFaultScreen();
     else if (connecting) drawConnectingScreen();
     else if (!linkUp) drawLinkLostScreen();
+    else if (resetScreen) drawResetScreen();
     else if (ipScreenActive) drawIpScreen();
     else drawMainScreen();
   } while (oled.nextPage());
@@ -655,7 +710,7 @@ static void renderDisplay() {
 struct DisplayContent {
   int16_t tempTenths, target, duration;
   uint32_t remaining, overtime, count, ip;
-  uint8_t flags, mode, editMode;
+  uint8_t flags, mode, editMode, resetScreen;
 };
 
 static DisplayContent currentDisplayContent() {
@@ -667,6 +722,7 @@ static DisplayContent currentDisplayContent() {
   c.remaining = displayRemaining; c.overtime = displayOvertime; c.count = displayCount;
   c.mode = displayMode; c.editMode = encoderEditMode;
   c.ip = ipScreenActive ? espIp : 0;
+  c.resetScreen = resetScreen;
   c.flags = (faultSensor ? 1 : 0) | (linkUp ? 2 : 0) | (connecting ? 4 : 0) | (heaterOn ? 8 : 0)
           | ((encoderEditMode != 0 && blinkState) ? 16 : 0) | ((faultSensor && warningPhase) ? 32 : 0)
           | (ipScreenActive ? 64 : 0) | ((ipScreenActive && espIpIsAp) ? 128 : 0);
@@ -687,10 +743,10 @@ static DisplayContent currentDisplayContent() {
 //   no run                                            blue
 // D13 and D8 have no PWM, so red and blue are either on or off. Green (D9) is turned down for yellow,
 // which otherwise looks green; see led_yellow_green in config.h.
-enum StatusLedColor : uint8_t { kLedOff, kLedRed, kLedGreen, kLedBlue, kLedYellow, kLedPurple };
+enum StatusLedColor : uint8_t { kLedOff, kLedRed, kLedGreen, kLedBlue, kLedYellow, kLedPurple, kLedWhite };
 
 struct StatusLedInputs {
-  bool sensorFault, bootConnecting, linkUp, run, preheated, setupNetwork, noAddress;
+  bool sensorFault, bootConnecting, linkUp, run, preheated, setupNetwork, noAddress, autoOffAlarm;
   uint8_t bakeMode;  // from STATE: 0 idle, 1 countdown, 2 overtime
 };
 
@@ -700,6 +756,7 @@ static uint8_t statusLedColor(const StatusLedInputs &in, uint32_t now) {
   if (in.sensorFault) { color = kLedRed; blinkMs = 250; }
   else if (in.bootConnecting) { color = kLedBlue; blinkMs = 250; }
   else if (!in.linkUp) { color = kLedRed; blinkMs = 250; }
+  else if (in.autoOffAlarm) { color = kLedWhite; blinkMs = 125; }  // emergency shutdown by the auto-off
   else if (in.run) {
     if (in.bakeMode == 2) { color = kLedGreen; blinkMs = 500; }
     else if (in.bakeMode == 1) color = kLedYellow;
@@ -716,9 +773,9 @@ static void writeStatusLed(uint8_t color) {
   static uint8_t shown = 0xFF;  // nothing written yet
   if (color == shown) return;
   shown = color;
-  digitalWrite(led_red_pin, (color == kLedRed || color == kLedYellow || color == kLedPurple) ? HIGH : LOW);
-  digitalWrite(led_blue_pin, (color == kLedBlue || color == kLedPurple) ? HIGH : LOW);
-  analogWrite(led_green_pin, color == kLedGreen ? 255 : (color == kLedYellow ? led_yellow_green : 0));
+  digitalWrite(led_red_pin, (color == kLedRed || color == kLedYellow || color == kLedPurple || color == kLedWhite) ? HIGH : LOW);
+  digitalWrite(led_blue_pin, (color == kLedBlue || color == kLedPurple || color == kLedWhite) ? HIGH : LOW);
+  analogWrite(led_green_pin, (color == kLedGreen || color == kLedWhite) ? 255 : (color == kLedYellow ? led_yellow_green : 0));
 }
 
 static void updateStatusLed(uint32_t now) {
@@ -730,6 +787,7 @@ static void updateStatusLed(uint32_t now) {
   in.preheated = targetReachedBeeped;
   in.setupNetwork = espIpIsAp;
   in.noAddress = espIp == 0;
+  in.autoOffAlarm = lastAutoOffAlarm;
   in.bakeMode = displayMode;
   writeStatusLed(statusLedColor(in, now));
 }

@@ -81,11 +81,12 @@ pitch):
 
 | Event | Signal |
 | --- | --- |
-| Setpoint reached for the first time during a run (rearms after STOP, or when the setpoint is raised above the plate's temperature) | 2 short |
+| Setpoint reached for the first time during a run (rearms after STOP; raising the setpoint during a run does not repeat it) | 2 short |
 | Bake time expired | 1 long (1 s) |
 | Overtemperature: a valid reading at the critical temperature (Settings maximum + 10 °C), also without a run, e.g. a stuck relay | 5 short |
 | Sensor fault, e.g. the thermometer unplugged | 4 short |
 | Link to the ESP32 lost during a run | 2 short, 1 long |
+| Emergency shutdown: the run was stopped by the inactivity auto-off | 3 long (once) |
 
 Each fault beeps once when it appears, does not repeat while it lasts and beeps
 again only after 10 s without that fault, so a flickering contact or testing on the
@@ -101,6 +102,7 @@ applies, so a fault always shows and a run is not hidden by Wi-Fi trouble (after
 | State | Colour |
 |---|---|
 | Fault: sensor, no link between the boards; on the ESP32 also an overtemperature stop | red, blinking every 250 ms |
+| Emergency shutdown by the auto-off (60 s) | white, blinking every 125 ms (on the plain SuperMini's single blue LED: blue, every 80 ms) |
 | Run: overtime, the wafer is done | green, blinking every 500 ms |
 | Run: baking (countdown) | yellow |
 | Run: ready, setpoint reached | green |
@@ -112,9 +114,14 @@ applies, so a fault always shows and a run is not hidden by Wi-Fi trouble (after
 - The heater relay itself shows as the flame icon on the OLED.
 - After power-on the Nano's LED blinks blue for up to 3 s while the OLED shows
   `Connecting...`; the ESP32's LED blinks red until the Nano answers (up to 1.5 s).
-- On the Nano, "ready" starts with the setpoint beep and lasts until STOP; on the
-  ESP32 it also ends when the setpoint is raised with the encoder above the plate
-  temperature.
+- "Ready" starts when the setpoint is first reached during a run and lasts until
+  STOP. Raising the setpoint (web, encoder, Nano) during a run does not start the
+  preheating again: the heater just heats to the new value, and the bake timer and
+  wafer counting keep working. Preheating starts only with Start.
+- Emergency shutdown (the inactivity auto-off stopped the run): the Nano plays
+  three long beeps once, and its RGB LED and the ESP32 LED blink fast (white every
+  125 ms; the plain SuperMini's blue LED blinks every 80 ms) for 60 s
+  (`WAFFLE_AUTO_OFF_ALARM_MS`), or until a run starts or Start/Stop is pressed.
 - Yellow is red plus dimmed green. If it looks orange or green, adjust
   `led_yellow_green` in `src/Arduino/config.h`.
 
@@ -302,6 +309,10 @@ Encoder button:
   edit mode; another press closes it. It shows the network address, or
   `192.168.4.1` with `Wi-Fi setup AP` while only the setup network is available,
   or `No IP` while the ESP32 is still trying to connect.
+- **Hold for 10 s** (keep holding past the IP screen) resets the statistics and
+  counters like the dashboard button: three short beeps, the `#N` counter goes to 0,
+  graph and log stay. The IP screen stays up while you keep holding; from 8 s the display reads `Reset counters / keep holding...`, at 10 s three beeps sound and `Counters reset OK` shows for 2 s. Without a link to the ESP32 one long beep sounds and nothing
+  is reset. Releasing earlier does nothing.
 
 ## Build and upload
 
@@ -443,7 +454,7 @@ ESP32 → Nano:
 ```
 CMD,seq,HELLO
 CMD,seq,SET,target,duration,minTemp,maxTemp
-CMD,seq,STATE,target,duration,run,count,remaining,overtime,mode,ip,minTemp,maxTemp
+CMD,seq,STATE,target,duration,run,count,remaining,overtime,mode,ip,minTemp,maxTemp,autoOff
 ```
 
 - `mode`: 0 idle, 1 countdown, 2 overtime.
@@ -454,6 +465,9 @@ CMD,seq,STATE,target,duration,run,count,remaining,overtime,mode,ip,minTemp,maxTe
   outside `WAFFLE_MIN_TEMPERATURE_FLOOR_C`..`WAFFLE_MAX_TEMPERATURE_C`. Until the
   first command it uses `WAFFLE_MIN_TEMPERATURE_C`..`WAFFLE_MAX_TEMPERATURE_C`.
   All fields are required, so flash both boards together.
+- `autoOff`: 1 while the ESP32 signals an auto-off shutdown (60 s), else 0; the
+  Nano beeps on the change to 1. Optional: a Nano without it ignores it, an ESP32
+  without it never triggers the beep.
 
 `STATE` is sent every 500 ms, and earlier (at least 200 ms after the previous
 message) when the lid moves or the countdown value changes. After boot or a lost
@@ -466,6 +480,7 @@ ACK,seq,OK|ERR
 IO,seq,temperature,lidClosed,heater,sensorFault,editMode,lidOpenSeconds,link,target,duration
 EV,seq,START
 EV,seq,STOP
+EV,seq,RESETSTATS
 EV,seq,SET,target,duration
 ```
 

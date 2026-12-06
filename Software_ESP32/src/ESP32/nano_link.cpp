@@ -4,6 +4,7 @@
 #include <WiFi.h>
 #include "bake.h"
 #include "net.h"
+#include "persist.h"
 #include "protocol.h"
 #include "settings.h"
 #include "stats.h"
@@ -133,8 +134,14 @@ static void parseEvent(char *&save) {
     else Serial.println(F("[ESP] Local START rejected: Nano offline or sensor fault"));
   } else if (!strcmp(ev, "STOP")) {
     // The Nano sends STOP at once and repeats it with its next reply, in case the first copy was lost.
+    clearAutoOffAlarm();
     if (stopRun("run_stopped")) Serial.println(F("[ESP] Local STOP received"));
     else Serial.println(F("[ESP] Local STOP received; already stopped"));
+  } else if (!strcmp(ev, "RESETSTATS")) {  // encoder button held for 10 s on the Nano
+    statsReset();
+    persistCountersNow();
+    persistRequest();
+    Serial.println(F("[ESP] Statistics reset from the Nano"));
   } else if (!strcmp(ev, "SET")) {
     char *t = strtok_r(nullptr, ",", &save);
     char *d = strtok_r(nullptr, ",", &save);
@@ -143,7 +150,6 @@ static void parseEvent(char *&save) {
         newDuration >= WAFFLE_MIN_BAKE_TIME_S && newDuration <= WAFFLE_MAX_BAKE_TIME_S) {
       if (targetC != newTarget) {
         addActivity("target_changed", newTarget);
-        noteTargetChange(newTarget);
       }
       if (durationS != newDuration) addActivity("time_changed", newDuration);
       targetC = newTarget;
@@ -161,7 +167,6 @@ static void parseEvent(char *&save) {
         addActivity("time_changed", durationS);
       } else {
         const int nextTarget = constrain(targetC + delta, minTempC, maxTempC);
-        noteTargetChange(nextTarget);
         targetC = nextTarget;
         addActivity("target_changed", targetC);
       }
@@ -266,8 +271,9 @@ static void sendNanoState() {
   const int sT = constrain(targetC, minTempC, maxTempC);
   const int sD = constrain(durationS, WAFFLE_MIN_BAKE_TIME_S, WAFFLE_MAX_BAKE_TIME_S);
   char out[kMaxLineLength];
-  snprintf(out, sizeof(out), "CMD,%lu,STATE,%d,%d,%u,%lu,%lu,%lu,%u,%s,%d,%d", (unsigned long)++seq, sT, sD, runEnabled ? 1 : 0,
-           (unsigned long)completed, (unsigned long)rem, (unsigned long)overtimeS, (unsigned)bakeState, ipText, minTempC, maxTempC);
+  snprintf(out, sizeof(out), "CMD,%lu,STATE,%d,%d,%u,%lu,%lu,%lu,%u,%s,%d,%d,%d", (unsigned long)++seq, sT, sD, runEnabled ? 1 : 0,
+           (unsigned long)completed, (unsigned long)rem, (unsigned long)overtimeS, (unsigned)bakeState, ipText, minTempC, maxTempC,
+           autoOffAlarmActive() ? 1 : 0);
   sendFrame(out);
 }
 
