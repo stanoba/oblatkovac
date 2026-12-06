@@ -50,10 +50,38 @@ uint8_t currentIndicatorState() {
   return heaterOn ? 1 : (initialPreheatDone ? 2 : 0);
 }
 
+// The temperature in a history sample is the median of the readings taken once a second over its 10 s, so a
+// single-second glitch (a touched sensor, relay noise) does not draw a spike; the live value is not filtered.
+static float tempWin[10];
+static uint8_t tempWinN = 0;
+
+static void collectTemp(uint32_t now) {
+  static uint32_t lastMs = 0;
+  if (now - lastMs < 1000) return;
+  lastMs = now;
+  if (!isnan(tempC) && tempWinN < 10) tempWin[tempWinN++] = tempC;
+}
+
+static float sampleTemp() {
+  float t = tempC;
+  if (!isnan(t) && tempWinN >= 3) {
+    for (uint8_t i = 1; i < tempWinN; i++)  // insertion sort of at most 10 values
+      for (uint8_t j = i; j > 0 && tempWin[j - 1] > tempWin[j]; j--) {
+        const float x = tempWin[j];
+        tempWin[j] = tempWin[j - 1];
+        tempWin[j - 1] = x;
+      }
+    t = tempWin[tempWinN / 2];
+  }
+  tempWinN = 0;
+  return t;
+}
+
 static void addSample() {
   Sample &s = history.push();
   s.sec = uptimeS();
-  s.temp10 = isnan(tempC) ? -32768 : (int16_t)(tempC * 10);
+  const float t = sampleTemp();
+  s.temp10 = isnan(t) ? -32768 : (int16_t)(t * 10);
   s.set10 = (int16_t)(targetC * 10);
   s.heater = currentIndicatorState();
   s.lid = (!lidClosed || lidOpenedSinceSample) ? 1 : 0;
@@ -62,6 +90,7 @@ static void addSample() {
 }
 
 void statsSampleTick(uint32_t now) {
+  collectTemp(now);
   if (now - lastSampleMs >= 10000) {
     lastSampleMs = now;
     addSample();

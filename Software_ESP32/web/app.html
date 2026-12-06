@@ -537,7 +537,9 @@ const stateColor=s=>s===1?'#dc2626':s===2?'#059669':'#2563eb';
 let geo=null;
 function draw(){const svg=$('chart'),W=$('chartWrap').clientWidth,H=265;if(!W)return;
  svg.setAttribute('viewBox','0 0 '+W+' '+H);
- const L=40,R=W-18,T=14,B=188,end=lastPoint,start=end-range,pts=samples.filter(s=>s[0]>=start);
+ /* the right edge is now (statistics clock from the status), with a live point from the status between two samples */
+ const now=st&&st.uptime>lastPoint?st.uptime:lastPoint,L=40,R=W-18,T=14,B=188,end=now,start=end-range,pts=samples.filter(s=>s[0]>=start);
+ if(st&&now>lastPoint&&num(st.temp))pts.push([now,st.temp,st.target,0,st.lidClosed?0:1]);
  const showA=$('showActual').checked,showT=$('showTarget').checked,vals=[];
  for(const s of pts){if(showA&&s[1]!=null)vals.push(s[1]);if(showT)vals.push(s[2])}
  geo=null;
@@ -550,7 +552,14 @@ function draw(){const svg=$('chart'),W=$('chartWrap').clientWidth,H=265;if(!W)re
  if(showA){const v=pts.filter(s=>s[1]!=null);if(v.length>1)o+='<path d="M'+x(v[0][0])+' '+B+v.map(s=>'L'+x(s[0])+' '+y(s[1])).join('')+'L'+x(v[v.length-1][0])+' '+B+'Z" fill="url(#grad)"/>'}
  if(showT)o+='<path d="'+line(2)+'" fill="none" stroke="#059669" stroke-width="2" stroke-dasharray="6 4"/>';
  if(showA)o+='<path d="'+line(1)+'" fill="none" stroke="var(--primary)" stroke-width="2.4" stroke-linejoin="round"/>';
- let lid='',prev=0;for(const s of pts){const yy=s[4]?206:230;lid+=lid?'L'+x(s[0])+' '+prev+'L'+x(s[0])+' '+yy:'M'+x(s[0])+' '+yy;prev=yy}
+ /* lid: exact intervals from the log (a lid_closed entry holds how long it was open); samples only for what the log no longer covers */
+ const logFrom=log.length>=100?log[0].sec:0,segs=[];
+ for(const a of log)if(a.type==='lid_closed'&&a.sec>=logFrom)segs.push([a.sec-a.value,a.sec]);
+ if(st&&!st.lidClosed)segs.push([now-(st.lidOpenS||0),now]);
+ let lid='',prev=230;if(logFrom){let p0=0;for(const s of pts){if(s[0]>=logFrom)break;const yy=s[4]?206:230;lid+=lid?'L'+x(s[0])+' '+p0+'L'+x(s[0])+' '+yy:'M'+x(s[0])+' '+yy;p0=yy}if(p0===206)lid+='L'+x(logFrom)+' 206L'+x(logFrom)+' 230'}
+ lid+=(lid?'L':'M')+x(Math.max(start,logFrom))+' 230';/* one line: low level, up for each open interval, low again; no baseline under an open lid */
+ segs.sort((p,q)=>p[0]-q[0]);const merged=[];for(const g of segs){const m=merged[merged.length-1];if(m&&g[0]-m[1]<=3)m[1]=Math.max(m[1],g[1]);else merged.push([g[0],g[1]])}
+ for(const g of merged){const a=Math.max(g[0],start,logFrom),b=Math.min(Math.max(g[1],g[0]+2),end);if(b>a)lid+='L'+x(a)+' 230L'+x(a)+' 206L'+x(b)+' 206L'+x(b)+' 230'}
  o+='<path d="'+lid+'L'+R+' '+prev+'" fill="none" stroke="#d97706" stroke-width="2"/><text x="'+(R+5)+'" y="210">O</text><text x="'+(R+5)+'" y="234">'+(lang==='sk'?'Z':'C')+'</text>';
  if(heat.length){let state=heat[0][2]||heat[0][1]!==1?heat[0][1]:0,from=start;const seg=(a,b,s)=>{if(b>a)o+='<line x1="'+x(a)+'" x2="'+x(b)+'" y1="250" y2="250" stroke="'+stateColor(s)+'" stroke-width="5"/>'};
   for(const e of heat){if(e[0]<start){state=e[1];continue}if(e[0]>end)break;seg(from,e[0],state);from=e[0];state=e[1]}seg(from,end,state)}
@@ -647,8 +656,10 @@ async function refresh(){if(busy||uploading||(view!=='dashboard'&&view!=='settin
   /* a smaller uptime means the device restarted, so the old history no longer fits */
   const up=d.realUptime!=null?d.realUptime:d.uptime;if(up<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0;evRev=-1}seenUp=up;st=d;if(!live)populate(d);render();
   const now=Date.now();
-  if(!histAt||now-histAt>=10000){const h=await get('/api/history?from='+lastPoint);for(const s of h.samples){samples.push(s);lastPoint=Math.max(lastPoint,s[0])}samples=samples.filter(s=>s[0]>=lastPoint-10800);histAt=now;chartMeta();draw();render()}
-  if(!evAt||now-evAt>=5000){if(d.evRev==null||d.evRev!==evRev){const ev=await get('/api/events');log=ev.activities||[];heat=ev.heater||[];evRev=d.evRev}evAt=now;renderLog();draw()}
+  if(!histAt||now-histAt>=3000){const h=await get('/api/history?from='+lastPoint);for(const s of h.samples){samples.push(s);lastPoint=Math.max(lastPoint,s[0])}samples=samples.filter(s=>s[0]>=lastPoint-10800);histAt=now;chartMeta();draw();render()}
+  /* the log is fetched as soon as the status reports a new entry; the ago labels refresh every 5 s */
+  if(!evAt||(d.evRev==null&&now-evAt>=5000)||(d.evRev!=null&&d.evRev!==evRev)){const ev=await get('/api/events');log=ev.activities||[];heat=ev.heater||[];evRev=d.evRev;evAt=now;renderLog()}else if(now-evAt>=5000){evAt=now;renderLog()}
+  draw()
  }catch(e){fetchError=tr('connectionError');if(++fails>=2)setLost();else render()}
  busy=false}
 setInterval(()=>{if(!uploading&&!lost&&(view==='dashboard'||view==='settings')&&!document.hidden&&Date.now()-lastOk>4000)setLost()},500);
