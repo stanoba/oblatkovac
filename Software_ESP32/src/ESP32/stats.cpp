@@ -41,6 +41,9 @@ void addActivity(const char *type, int32_t value) {
 }
 
 void addHeaterEvent(uint32_t sec, uint8_t state, bool baseline) {
+  // An event is a change of state: the same state again (stopping a run and then switching the relay off both end in 0)
+  // is not logged twice.
+  if (!baseline && heaterEvents.size() && heaterEvents[heaterEvents.size() - 1].state == state) return;
   heaterEvents.push() = {sec, state, (uint8_t)(baseline ? 1 : 0)};
   eventRevision++;
 }
