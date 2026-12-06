@@ -77,7 +77,10 @@ uint32_t nowEpoch() {
 
 uint32_t counterSig() { return completed + openingEvents + lidOpenDurationN + bakeDurationN + cycleN; }
 
+bool erased = false;  // after a factory reset nothing is written again until the restart
+
 void saveCounters() {
+  if (erased) return;
   PCounters c = {1, sizeof(PCounters), completed, openingEvents, bakeDurationSum, lidOpenDurationSum, bakeDurationN,
                  lidOpenDurationN, heaterOnMs, readyMs, stableMs, cycleN, cycleSum, cycleMin, cycleMax};
   prefs.putBytes("stats", &c, sizeof c);
@@ -209,6 +212,7 @@ void abortJob() {
 // Serializes everything into one slot-sized buffer.
 bool startJob() {
   abortJob();
+  if (erased) return false;
   if (!jobPool) jobPool = (uint8_t *)malloc(kSlotBytes);
   if (!jobPool) return false;
   jobBuf = jobPool;
@@ -301,6 +305,7 @@ void persistSaveNow() {
 
 void persistErase() {
   abortJob();
+  erased = true;
   prefs.remove("stats");
   if (part) esp_partition_erase_range(part, 0, part->size);
   nextSlot = 0;

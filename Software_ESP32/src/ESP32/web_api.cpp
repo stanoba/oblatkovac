@@ -445,7 +445,10 @@ static void handleUpdateUpload() {
     otaUploadOk = false;
     otaUploadAllowed = isAuthenticated();
     if (!otaUploadAllowed) return;
-    if (runEnabled && stopRun("run_stopped")) nanoSendNow();  // stop the heater first: the Nano would raise its link-lost alarm
+    if (runEnabled && stopRun("run_stopped")) {
+      nanoSendNow();
+      nanoControlTick(millis());  // send it now: the upload blocks loop(), and the Nano must not see a run just vanish
+    }  // stop the heater first: the Nano would raise its link-lost alarm
     if (Update.isRunning()) Update.abort();
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
     return;

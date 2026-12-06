@@ -132,7 +132,10 @@ void netOtaTick() {
     if (authEnabled) ArduinoOTA.setPassword(uiPassword.c_str());
     ArduinoOTA.setHostname(deviceHostname.c_str());
     ArduinoOTA.onStart([] {
-      if (runEnabled && stopRun("run_stopped")) nanoSendNow();  // stop the heater first: the Nano would raise its link-lost alarm
+      if (runEnabled && stopRun("run_stopped")) {
+      nanoSendNow();
+      nanoControlTick(millis());  // send it now: the transfer blocks loop(), and the Nano must not see a run just vanish
+    }  // stop the heater first: the Nano would raise its link-lost alarm
       persistSaveNow();
     });
     ArduinoOTA.begin();

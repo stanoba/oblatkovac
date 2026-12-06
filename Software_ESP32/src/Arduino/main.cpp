@@ -453,7 +453,7 @@ static void pollEncoder(uint32_t now) {
   encoderSteps += encoderTable[(encoderState << 2) | next];
   encoderState = next;
   if (encoderSteps >= 4) {
-    if (encoderEditMode != 0) encoderIdleMs = now;
+    if (encoderEditMode != 0) { encoderIdleMs = now; encSendTries = 0; }
     if (encoderEditMode == 1) {
       // Edit temperature locally; send delta to ESP32
       setTarget(constrain(targetC + 1, limitMinC, limitMaxC));
@@ -466,7 +466,7 @@ static void pollEncoder(uint32_t now) {
     }
     encoderSteps = 0;
   } else if (encoderSteps <= -4) {
-    if (encoderEditMode != 0) encoderIdleMs = now;
+    if (encoderEditMode != 0) { encoderIdleMs = now; encSendTries = 0; }
     if (encoderEditMode == 1) {
       targetC = constrain(targetC - 1, limitMinC, limitMaxC);
       pendingEncSteps -= 1;
