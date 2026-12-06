@@ -1,8 +1,8 @@
-"""Builds the two-page A4 user guide in English and Slovak (manual/oblatkovac-guide-en.pdf, -sk.pdf).
+"""Builds the two-page A4 user guide in English and Slovak (docs/oblatkovac-guide-en.pdf, -sk.pdf).
 
 The pages are HTML with inline SVG drawings, printed to PDF by the installed Google Chrome:
-    python manual/build_manual.py
-The dashboard pictures (manual/img/hero-*.jpg) are crops of the README screenshots in each language.
+    python tools/build_manual.py
+The dashboard pictures (docs/img/manual/hero-*.jpg) are crops of the README screenshots in each language.
 """
 import html
 import os
@@ -12,6 +12,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+DOCS = os.path.join(ROOT, "docs")
+IMGS = os.path.join(DOCS, "img", "manual")
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 T = {
@@ -206,7 +208,7 @@ footer{margin-top:auto;font-size:7.6pt;color:#94a3b8;display:flex;justify-conten
 
 
 def img(name):
-    return "file:///" + os.path.join(HERE, "img", name).replace("\\", "/")
+    return "file:///" + os.path.join(IMGS, name).replace("\\", "/")
 
 
 def display_svg():
@@ -284,7 +286,7 @@ def page(t, n, title_extra, body):
 
 def build(lang):
     t = T[lang]
-    hero = "file:///" + os.path.join(HERE, "img", f"hero-{lang}.jpg").replace("\\", "/")
+    hero = "file:///" + os.path.join(IMGS, f"hero-{lang}.jpg").replace("\\", "/")
     legend_f = "".join(f'<li><span class="n">{i}</span><span><b>{t["f%d" % i]}</b> – {t["f%dd" % i]}</span></li>' for i in range(1, 5))
     legend_b = "".join(f'<li><span class="n b">{i}</span><span>{t["b%d" % i]}</span></li>' for i in range(1, 7))
     steps = "".join(f'<div class="step"><div class="k"><span class="n">{i + 1}</span>{k}</div><p>{v}</p></div>'
@@ -318,7 +320,7 @@ def main():
         src = os.path.join(out_dir, f"guide-{lang}.html")
         with open(src, "w", encoding="utf-8") as f:
             f.write(build(lang))
-        pdf = os.path.join(HERE, f"oblatkovac-guide-{lang}.pdf")
+        pdf = os.path.join(DOCS, f"oblatkovac-guide-{lang}.pdf")
         subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--allow-file-access-from-files",
                         "--user-data-dir=" + os.path.join(out_dir, "profile"), f"--print-to-pdf={pdf}",
                         "file:///" + src.replace("\\", "/")], check=True, capture_output=True)

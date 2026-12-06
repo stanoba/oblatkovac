@@ -20,17 +20,17 @@ Features, screenshots, build instructions, API and safety behavior are documente
 
 All screenshots show made-up sample data.
 
-<img src="Software_ESP32/img/dashboard.jpg" alt="Dashboard with arc thermometer, bake timer, status cards, temperature chart, baking statistics and diagnostics" width="900">
+<img src="Software_ESP32/docs/img/dashboard.jpg" alt="Dashboard with arc thermometer, bake timer, status cards, temperature chart, baking statistics and diagnostics" width="900">
 
-<img src="Software_ESP32/img/dashboard-dark.jpg" alt="Dashboard in the dark theme" width="900">
+<img src="Software_ESP32/docs/img/dashboard-dark.jpg" alt="Dashboard in the dark theme" width="900">
 
-<img src="Software_ESP32/img/dashboard-mobile.jpg" alt="Dashboard on a phone, light theme" width="280"> <img src="Software_ESP32/img/dashboard-mobile-dark.jpg" alt="Dashboard on a phone, dark theme" width="280">
+<img src="Software_ESP32/docs/img/dashboard-mobile.jpg" alt="Dashboard on a phone, light theme" width="280"> <img src="Software_ESP32/docs/img/dashboard-mobile-dark.jpg" alt="Dashboard on a phone, dark theme" width="280">
 
-<img src="Software_ESP32/img/settings.jpg" alt="Settings page with network, login, time, firmware upload, heating and system actions" width="600">
+<img src="Software_ESP32/docs/img/settings.jpg" alt="Settings page with network, login, time, firmware upload, heating and system actions" width="600">
 
-<img src="Software_ESP32/img/wifi.jpg" alt="Wi-Fi setup page with scanned networks" width="600">
+<img src="Software_ESP32/docs/img/wifi.jpg" alt="Wi-Fi setup page with scanned networks" width="600">
 
-<img src="Software_ESP32/img/login.jpg" alt="Login page" width="600">
+<img src="Software_ESP32/docs/img/login.jpg" alt="Login page" width="600">
 
 ## Bundled libraries
 

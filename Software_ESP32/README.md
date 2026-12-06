@@ -17,9 +17,9 @@ this project. Current firmware version: **0.4.0** (`include/firmware_version.h`)
 - [UART protocol](#uart-protocol)
 - [Logging and troubleshooting](#logging-and-troubleshooting)
 
-A two-page A4 user guide for operating the wafer maker is in [`manual/`](manual/):
-[English](manual/oblatkovac-guide-en.pdf), [Slovak](manual/oblatkovac-guide-sk.pdf)
-(rebuilt with `python manual/build_manual.py`).
+A two-page A4 user guide for operating the wafer maker is in [`docs/`](docs/):
+[English](docs/oblatkovac-guide-en.pdf), [Slovak](docs/oblatkovac-guide-sk.pdf)
+(rebuilt with `python tools/build_manual.py`).
 
 Hardware (schematic and PCB) is described in [`Hardware/`](../Hardware/), the
 enclosure in [`3D-models/`](../3D-models/).
@@ -30,35 +30,35 @@ All screenshots show made-up sample data (network `HomeWiFi`, IP `192.168.1.50`,
 
 **Dashboard**
 
-<img src="img/dashboard.jpg" alt="Dashboard: header with logo, menu, language and theme switches; main card with arc thermometer, bake timer and quick settings; six cards ending with energy; temperature chart; baking statistics; system diagnostics and activity log" width="900">
+<img src="docs/img/dashboard.jpg" alt="Dashboard: header with logo, menu, language and theme switches; main card with arc thermometer, bake timer and quick settings; six cards ending with energy; temperature chart; baking statistics; system diagnostics and activity log" width="900">
 
 **Dashboard, dark theme**
 
-<img src="img/dashboard-dark.jpg" alt="The same dashboard in the dark theme" width="900">
+<img src="docs/img/dashboard-dark.jpg" alt="The same dashboard in the dark theme" width="900">
 
 **Mobile view** (light and dark theme)
 
-<img src="img/dashboard-mobile.jpg" alt="Dashboard on a phone screen, light theme" width="300"> <img src="img/dashboard-mobile-dark.jpg" alt="Dashboard on a phone screen, dark theme" width="300">
+<img src="docs/img/dashboard-mobile.jpg" alt="Dashboard on a phone screen, light theme" width="300"> <img src="docs/img/dashboard-mobile-dark.jpg" alt="Dashboard on a phone screen, dark theme" width="300">
 
 **Settings**
 
-<img src="img/settings.jpg" alt="Settings page: network and identity, login with admin user name and password, time synchronization with last sync, firmware upload, heating and protection, system actions with links to the API and metrics, Save Settings button" width="700">
+<img src="docs/img/settings.jpg" alt="Settings page: network and identity, login with admin user name and password, time synchronization with last sync, firmware upload, heating and protection, system actions with links to the API and metrics, Save Settings button" width="700">
 
 **Settings, dark theme**
 
-<img src="img/settings-dark.jpg" alt="Settings page in the dark theme" width="700">
+<img src="docs/img/settings-dark.jpg" alt="Settings page in the dark theme" width="700">
 
 **Login** (shown only when login is enabled)
 
-<img src="img/login.jpg" alt="Login card with logo, user name, password with show/hide button, Sign In button, language and theme switches" width="600">
+<img src="docs/img/login.jpg" alt="Login card with logo, user name, password with show/hide button, Sign In button, language and theme switches" width="600">
 
 **Wi-Fi setup** (`/wifi`)
 
-<img src="img/wifi.jpg" alt="Wi-Fi setup page with the list of scanned networks and fields for network name and password" width="700">
+<img src="docs/img/wifi.jpg" alt="Wi-Fi setup page with the list of scanned networks and fields for network name and password" width="700">
 
 **OLED screens** (simulated from the firmware's fonts and layout, not photos)
 
-<img src="img/oled.png" alt="Four OLED screens: normal view with temperature, set temperature, time and wafer count; ESP32 IP address; temperature sensor disconnected; ESP32 offline" width="536">
+<img src="docs/img/oled.png" alt="Four OLED screens: normal view with temperature, set temperature, time and wafer count; ESP32 IP address; temperature sensor disconnected; ESP32 offline" width="536">
 
 ## Responsibilities and safety behavior
 
