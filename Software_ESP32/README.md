@@ -162,7 +162,8 @@ without the Settings values once the form is filled (`/api/status?live=1`), and
 downloads the activity log again only when it has new entries.
 
 The header has the logo (SVG, also the favicon), **Dashboard**, **Settings**,
-the Nano link indicator, the language and theme switches and, with login on, the
+the Nano link indicator, the **reset statistics** button (circular arrow, dashboard
+only, two taps), the language and theme switches and, with login on, the
 logout button.
 
 ### Dashboard
@@ -180,7 +181,7 @@ logout button.
   lid-open time, temperature overshoot/undershoot within the chart range
   (computed in the browser, counted once the setpoint has been reached) and, last,
   energy consumption (estimate: heater-on time x configured heater power since
-  power-on).
+  the last statistics reset).
 - Chart (15 min, 30 min, 1 h, 3 h): temperature and setpoint, lid, heating state.
 - Baking statistics (shown on every screen width, also on phones): wafer-to-wafer cycle time (average/min/max; gaps over 5 minutes
   are breaks), share of ready time within ±5 °C, wafers per 10 minutes.
@@ -397,11 +398,12 @@ installation so the ESP32 can import its EEPROM settings.
   presets between the floor and the maximum).
 - On first start without saved settings, the ESP32 imports temperature and time
   from the Nano's EEPROM; afterwards the ESP32 is authoritative.
-- Kept only in ESP32 RAM and lost on restart or OTA update: the completed-bake
-  counter, 3 hours of temperature history (one sample every 10 s), heater events,
-  the activity log, login sessions and the statistics (average bake duration
-  including overtime, average lid-open time, wafers per hour from the last 10
-  intervals between bakes), heater-on time, cycle times and temperature stability.
+- Saved in flash (see *Statistics and flash storage*): the completed-bake counter
+  and the other statistics (average bake duration including overtime, average
+  lid-open time, wafers per hour from the last 10 intervals between bakes,
+  heater-on time, cycle times, temperature stability) in NVS, and 3 hours of
+  temperature history (one sample every 10 s), heater events and the activity log
+  in the `stats` partition. Only login sessions are lost on restart.
 
 ## HTTP API
 

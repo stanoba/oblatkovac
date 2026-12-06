@@ -22,7 +22,7 @@ T = {
         "f2": "Status LED", "f2d": "Machine state, see the colours on page 2.",
         "f3": "Start / Stop", "f3d": "Small button under the LED. Press once to start heating, again to stop.",
         "f4": "Knob", "f4d": "Short press: edit temperature → time → done (the value blinks). Turn: change it. "
-                             "Hold 3 s: show the web address.",
+                             "Hold 3 s: show the web address. Hold 10 s: reset the counters.",
         "b1": "Power inlet (mains cable)", "b2": "Fuse 4 A, in the drawer between the inlet and the switch",
         "b3": "Main power switch", "b4": "Outlet for the wafer iron (heater)",
         "b5": "Thermometer (cinch)", "b6": "Lid sensor (3.5 mm jack)",
@@ -36,18 +36,19 @@ T = {
                      "the counter goes up. Pour the next one."),
             ("Stop", "Press <b>Start / Stop</b>. The heater switches off at once."),
         ],
-        "tip": "Opening the lid during the countdown resets it; it starts again when the lid closes.",
+        "tip": "Opening the lid during the countdown resets it; it starts again when the lid closes. Raising the temperature while baking does not restart preheating.",
         "screens": "Display", "di": [
             "Measured plate temperature (thermometer icon).",
             "Set temperature. Blinks while you change it with the knob.",
             "Flame: the heater is on right now. It switches on and off to hold the temperature.",
             "Clock: bake time. While baking the seconds left, after the end <b>+N s</b> over time. Blinks while edited.",
-            "Wafers baked since power-on.",
+            "Wafers baked since the last reset.",
         ],
         "sc": [("ip", "Web address (hold the knob 3 s). On the setup network 192.168.4.1, while connecting <i>No IP</i>."),
                ("sensor", "Thermometer unplugged or faulty. The triangle blinks, the heater is off."),
                ("offline", "No connection to the Wi-Fi board. Heater off; press Start again once it is back.")],
         "p2": "Signals and web", "led": "Status LED", "leds": [
+            ("#9ca3af", True, "Emergency shutdown: auto-off stopped the run (60 s, white)"),
             ("#dc2626", True, "Fault: thermometer or connection between the boards"),
             ("#16a34a", True, "Wafer done, overtime running"),
             ("#eab308", False, "Baking (countdown)"),
@@ -59,7 +60,7 @@ T = {
         ], "blink": "blinking",
         "beep": "Buzzer", "beeps": [
             ("ss", "Temperature reached"), ("L", "Bake time over"), ("sssss", "Overheating: plates 10 °C above the maximum"),
-            ("ssss", "Thermometer fault, e.g. unplugged"), ("ssL", "Connection to the Wi-Fi board lost while running"),
+            ("ssss", "Thermometer fault, e.g. unplugged"), ("ssL", "Connection to the Wi-Fi board lost while running"), ("LLL", "Emergency shutdown: auto-off stopped the run"),
         ], "beepnote": "A fault beeps once and again only after it has been gone for 10 s.",
         "web": "Web interface", "w": [
             ("First setup", "No Wi-Fi saved: join the open network <b>Oblatkovac-Setup-XXXX</b>. The setup page opens "
@@ -67,14 +68,15 @@ T = {
             ("Open", "In a browser on the same network: <b>http://oblatkovac-xxxx.local</b> (XXXX: last characters of the "
                      "setup network name) or the IP address (hold the knob for 3 s)."),
             ("Dashboard", "Thermometer, bake timer, temperature and time, two preset buttons. A preset or −/+ only "
-                          "prepares the value: confirm it with <b>Save</b>. <b>Start / Stop</b> as on the device."),
+                          "prepares the value: confirm it with <b>Save</b>. <b>Start / Stop</b> as on the device. The arrow button at the top "
+                          "zeroes the counters and statistics (tap twice); the graph stays. Everything is kept over a power cut."),
             ("Settings", "Temperature range, presets, heater power, auto-off, lid sensor direction, login, time, "
                          "firmware update, Wi-Fi and restart."),
         ],
         "safety": "Safety", "sf": [
             "The heater switches off at once on Stop, a thermometer fault, a lost connection between the boards and "
             "at 10 °C above the maximum temperature.",
-            "Without lid movement for 30 minutes the run stops by itself (Settings: Auto-off).",
+            "Without lid movement for 30 minutes the run stops by itself (Settings: Auto-off), with three long beeps and a white blinking LED.",
             "The plates are hot. Do not leave the running wafer maker unattended. Unplug it before opening the box.",
         ],
         "hero": "Dashboard in the browser",
@@ -86,7 +88,7 @@ T = {
         "f2": "Stavová LED", "f2d": "Stav stroja, farby nájdeš na 2. strane.",
         "f3": "Štart / Stop", "f3d": "Malé tlačidlo pod LED. Raz stlač pre spustenie ohrevu, znova pre zastavenie.",
         "f4": "Gombík", "f4d": "Krátke stlačenie: úprava teploty → času → koniec (hodnota bliká). Otočenie: zmena. "
-                               "Podržanie 3 s: webová adresa.",
+                               "Podržanie 3 s: webová adresa. Podržanie 10 s: reset počítadiel.",
         "b1": "Napájanie (sieťový kábel)", "b2": "Poistka 4 A, v šuplíku medzi napájaním a vypínačom",
         "b3": "Hlavný vypínač", "b4": "Zásuvka pre oblátkovačku (ohrev)",
         "b5": "Teplomer (cinch)", "b6": "Snímač veka (jack 3,5 mm)",
@@ -100,18 +102,19 @@ T = {
                        "počítadlo pribudne. Nalej ďalšiu."),
             ("Zastav", "Stlač <b>Štart / Stop</b>. Ohrev sa hneď vypne."),
         ],
-        "tip": "Otvorenie veka počas odpočtu ho vynuluje, znova sa spustí po zatvorení veka.",
+        "tip": "Otvorenie veka počas odpočtu ho vynuluje, znova sa spustí po zatvorení veka. Zvýšenie teploty počas pečenia nespustí predohrev znova.",
         "screens": "Displej", "di": [
             "Nameraná teplota platní (ikona teplomera).",
             "Nastavená teplota. Bliká, keď ju meníš gombíkom.",
             "Plameň: ohrev je práve zapnutý. Pri udržiavaní teploty sa zapína a vypína.",
             "Hodiny: čas pečenia. Počas pečenia zostávajúce sekundy, po skončení <b>+N s</b> navyše. Bliká pri úprave.",
-            "Počet upečených oblátok od zapnutia.",
+            "Počet upečených oblátok od posledného resetu.",
         ],
         "sc": [("ip", "Webová adresa (podrž gombík 3 s). V nastavovacej sieti 192.168.4.1, pri pripájaní <i>No IP</i>."),
                ("sensor", "Teplomer odpojený alebo chybný. Trojuholník bliká, ohrev je vypnutý."),
                ("offline", "Bez spojenia s Wi-Fi doskou. Ohrev vypnutý, po obnovení znova stlač Štart.")],
         "p2": "Signály a web", "led": "Stavová LED", "leds": [
+            ("#9ca3af", True, "Núdzové vypnutie: automatické vypnutie zastavilo beh (60 s, biela)"),
             ("#dc2626", True, "Porucha: teplomer alebo spojenie medzi doskami"),
             ("#16a34a", True, "Oblátka hotová, beží čas navyše"),
             ("#eab308", False, "Pečie sa (odpočet)"),
@@ -123,7 +126,7 @@ T = {
         ], "blink": "bliká",
         "beep": "Bzučiak", "beeps": [
             ("ss", "Teplota dosiahnutá"), ("L", "Čas pečenia uplynul"), ("sssss", "Prehriatie: platne 10 °C nad maximom"),
-            ("ssss", "Porucha teplomera, napr. odpojený"), ("ssL", "Strata spojenia s Wi-Fi doskou počas behu"),
+            ("ssss", "Porucha teplomera, napr. odpojený"), ("ssL", "Strata spojenia s Wi-Fi doskou počas behu"), ("LLL", "Núdzové vypnutie: automatické vypnutie zastavilo beh"),
         ], "beepnote": "Porucha pípne raz a znova až vtedy, keď 10 s netrvala.",
         "web": "Webové rozhranie", "w": [
             ("Prvé nastavenie", "Bez uloženej Wi-Fi: pripoj sa k otvorenej sieti <b>Oblatkovac-Setup-XXXX</b>. Otvorí sa "
@@ -132,14 +135,15 @@ T = {
             ("Otvorenie", "V prehliadači v tej istej sieti: <b>http://oblatkovac-xxxx.local</b> (XXXX: koniec názvu "
                           "nastavovacej siete) alebo IP adresa (podrž gombík 3 s)."),
             ("Prehľad", "Teplomer, časovač, teplota a čas, dve tlačidlá predvolieb. Predvoľba alebo −/+ hodnotu len "
-                        "pripraví: potvrď ju tlačidlom <b>Uložiť</b>. <b>Štart / Stop</b> ako na zariadení."),
+                        "pripraví: potvrď ju tlačidlom <b>Uložiť</b>. <b>Štart / Stop</b> ako na zariadení. Tlačidlo so šípkou hore "
+                        "vynuluje počítadlá a štatistiky (stlač dvakrát), graf ostane. Všetko sa uchová aj pri výpadku napätia."),
             ("Nastavenia", "Rozsah teplôt, predvoľby, výkon ohrevu, automatické vypnutie, smer snímača veka, "
                            "prihlásenie, čas, aktualizácia firmvéru, Wi-Fi a reštart."),
         ],
         "safety": "Bezpečnosť", "sf": [
             "Ohrev sa hneď vypne pri Stop, poruche teplomera, strate spojenia medzi doskami a pri 10 °C nad "
             "maximálnou teplotou.",
-            "Ak sa 30 minút nepohne veko, beh sa sám zastaví (Nastavenia: Automatické vypnutie).",
+            "Ak sa 30 minút nepohne veko, beh sa sám zastaví (Nastavenia: Automatické vypnutie), s tromi dlhými pípnutiami a bielou blikajúcou LED.",
             "Platne sú horúce. Spustený oblátkovač nenechávaj bez dozoru. Pred otvorením krabičky ho odpoj zo siete.",
         ],
         "hero": "Prehľad v prehliadači",
