@@ -68,7 +68,7 @@ static void sendFavicon() {
 static void handleRoot() {
   const bool settings = server.uri() == "/settings";
   // On the setup network a visitor who is not signed in goes straight to Wi-Fi setup.
-  if (apMode && !settings && !isAuthenticated()) {
+  if (apOpenAccess() && !settings && !isAuthenticated()) {
     redirectTo("/wifi");
     return;
   }
@@ -77,7 +77,7 @@ static void handleRoot() {
 }
 
 static void handleWifi() {
-  if (!apMode && !pageAuthorized("/wifi")) return;
+  if (!apOpenAccess() && !pageAuthorized("/wifi")) return;
   sendApp();
 }
 
@@ -90,7 +90,7 @@ static void handleLoginPage() {
 }
 
 static void handleSaveWifi() {
-  if (!apMode && !authorized()) return;
+  if (!apOpenAccess() && !authorized()) return;
   prefs.putString("ssid", server.arg("ssid"));
   prefs.putString("wifiPass", server.arg("pass"));
   Serial.printf("[ESP] Saved Wi-Fi network '%s'; rebooting\n", server.arg("ssid").c_str());
@@ -103,7 +103,7 @@ static void handleSaveWifi() {
 // Reading the language is open (the sign-in page needs it); saving it needs a login, except on the setup network.
 static void handleLanguage() {
   if (server.method() == HTTP_POST) {
-    if (!apMode && !authorized()) return;
+    if (!apOpenAccess() && !authorized()) return;
     const String requested = server.arg("language");
     if (requested != "sk" && requested != "en") {
       server.send(400, "application/json", "{\"error\":\"Unsupported language\"}");
@@ -125,7 +125,7 @@ static void handleTranslations() {
 
 static bool wifiScanRunning = false;
 static void handleWifiScan() {
-  if (!apMode && !authorized()) return;
+  if (!apOpenAccess() && !authorized()) return;
   if (server.hasArg("start") && !wifiScanRunning) {
     Serial.println(F("[ESP] Scanning nearby Wi-Fi networks"));
     const int result = WiFi.scanNetworks(true);
@@ -245,14 +245,6 @@ static void handleControl() {
   } else {
     server.send(400, "text/plain", "Unknown command");
   }
-}
-
-// Saved password for the Settings form. Only for signed-in clients, and never while login is off,
-// because then anyone on the network could read it. Never part of status, metrics or logs.
-static void handlePassword() {
-  if (!authorized()) return;
-  server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "application/json", String("{\"password\":\"") + (authEnabled ? jsonEscape(uiPassword) : String()) + "\"}");
 }
 
 static void sendSettingsError(const char *code) { server.send(400, "application/json", String("{\"error\":\"") + code + "\"}"); }
@@ -429,7 +421,7 @@ static void handleVersion() {
   j += apMode ? "true" : "false";
   String ssid;
   if (WiFi.status() == WL_CONNECTED) {
-    if (apMode || isAuthenticated()) ssid = WiFi.SSID();
+    if (apOpenAccess() || isAuthenticated()) ssid = WiFi.SSID();
   } else if (apMode) {
     ssid = setupApSsid;
   }
@@ -550,7 +542,6 @@ void webBegin() {
   server.on("/api/translations", HTTP_GET, handleTranslations);
   server.on("/api/settings", HTTP_POST, handleSet);
   server.on("/api/save-settings", HTTP_POST, handleSaveSettings);
-  server.on("/api/password", HTTP_GET, handlePassword);
   server.on("/api/time-sync", HTTP_POST, handleTimeSync);
   server.on("/api/control", HTTP_GET, [] { server.send(405, "application/json", "{\"error\":\"method_not_allowed\",\"expected\":\"POST\"}"); });
   server.on("/api/control", HTTP_POST, handleControl);
@@ -572,7 +563,7 @@ void webBegin() {
     }
     handleWifi();
   });
-  static const char *kRequestHeaders[] = {"Cookie", "If-None-Match"};
-  server.collectHeaders(kRequestHeaders, 2);
+  static const char *kRequestHeaders[] = {"Cookie", "If-None-Match", "Authorization"};
+  server.collectHeaders(kRequestHeaders, 3);
   server.begin();
 }

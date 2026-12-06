@@ -97,7 +97,7 @@ serious first. A lost link while idle (e.g. an ESP32 update) does not beep.
 The Nano's RGB LED (red D13, green D9, blue D8) shows the machine state. The RGB
 LED of the ESP32-C3 SuperMini Plus uses the same colours. The first matching row
 applies, so a fault always shows and a run is not hidden by Wi-Fi trouble (after
-15 s without Wi-Fi the ESP32 keeps its setup network on until the next restart):
+15 s without Wi-Fi the ESP32 opens its setup network and, while nobody is connected to it, tries the saved network again every minute):
 
 | State | Colour |
 |---|---|
@@ -301,7 +301,8 @@ Public even with login enabled: `/metrics`, `/api/version`, `/api/translations`,
 reading `/api/language`, the favicon, `/login` and `/logout`. Changing the language
 needs a login; signed out, the language button switches only the open page. While
 the setup network is active, `/wifi`, the network scan, saving Wi-Fi credentials
-and changing the language are open too.
+and changing the language are open too, but only when login is off or no Wi-Fi is saved yet;
+with login on and a saved network they need the login.
 
 ## Wi-Fi setup and device name
 
@@ -309,7 +310,8 @@ If no Wi-Fi is saved, or the saved network cannot be joined within 15 seconds
 (also after a connection is lost), the ESP32 starts the setup network
 `Oblatkovac-Setup-XXXX`. It is an **open** network with a captive portal at
 `192.168.4.1`. The `/wifi` page scans for networks, saves the credentials and
-restarts the device.
+restarts the device. With a saved network the ESP32 retries it every minute while nobody is
+connected to the setup network, and closes the setup network once it is back on the home Wi-Fi.
 
 The default hostname is `oblatkovac-xxxx`, reachable as
 `http://oblatkovac-xxxx.local`. `XXXX` / `xxxx` are the last four hexadecimal
@@ -449,7 +451,6 @@ POST bodies are `application/x-www-form-urlencoded`, except the firmware upload.
 | `POST /api/control` (`cmd=RUN` or `STOP`) | Start or stop; GET returns 405 | login |
 | `POST /api/settings` (`target`, `duration`) | Bake settings | login |
 | `POST /api/save-settings` | All Settings page values | login |
-| `GET /api/password` | Saved password (empty while login is off) | login |
 | `POST /api/time-sync` | Synchronize time now | login |
 | `POST /api/reset-stats` | Zero the statistics and counters; graph, heater bands and log stay | login |
 | `POST /api/reconfigure-wifi`, `/api/restart`, `/api/wifi/forget`, `/api/factory-reset` | System actions | login |

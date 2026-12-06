@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 // Wi-Fi station and setup network, captive-portal DNS, time zone and NTP, ArduinoOTA.
+extern bool apOpenAccess();             // setup network active and nothing to protect (login off or no saved Wi-Fi)
 extern bool apMode;                     // the setup network is active
 extern String setupApSsid;
 extern volatile uint32_t lastSyncEpoch; // last successful NTP synchronisation (0 = none since boot)

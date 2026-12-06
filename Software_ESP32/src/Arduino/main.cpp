@@ -116,6 +116,7 @@ static uint32_t lastBlinkMs = 0;
 // Synchronized event queue: events are sent immediately following command reception
 // to avoid bus contention on half-duplex SoftwareSerial.
 static int8_t pendingEncSteps = 0;
+static uint8_t encSendTries = 0;
 static bool pendingMode = false;
 static bool pendingStart = false;
 static bool pendingStop = false;
@@ -254,10 +255,15 @@ static void flushPendingEvents() {
   // Sync the final absolute values so the ESP32 does not have to infer which
   // setting an encoder delta belongs to.
   if (encoderEditMode == 0 && pendingEncSteps != 0) {
-    char payload[48];
-    LineWriter(payload, sizeof(payload)).text("EV,").unum(++txSeq).text(",SET,").num(targetC).ch(',').num(durationS);
-    sendFrame(payload);
-    pendingEncSteps = 0;
+    if (encSendTries < 4) {
+      char payload[48];
+      LineWriter(payload, sizeof(payload)).text("EV,").unum(++txSeq).text(",SET,").num(targetC).ch(',').num(durationS);
+      sendFrame(payload);
+      encSendTries++;
+    } else {
+      pendingEncSteps = 0;  // gave up: the ESP32's value wins
+      encSendTries = 0;
+    }
   }
 }
 
@@ -358,19 +364,21 @@ static void handleFrame(char *line) {
   limitMinC = newMin; limitMaxC = newMax;
   setTarget(constrain(targetC, limitMinC, limitMaxC));  // keeps a value being edited on the encoder inside the range
   int newTarget = atoi(t), newDuration = atoi(d);
-  if (newTarget < limitMinC || newTarget > limitMaxC || newDuration < min_time || newDuration > max_time) {
+  // Out-of-range values are not taken over, but the rest of the state (above all the run request) still is.
+  const bool valuesOk = newTarget >= limitMinC && newTarget <= limitMaxC && newDuration >= min_time && newDuration <= max_time;
+  if (!valuesOk) {
     nanoLog.print(F("[Nano] Warning: state target/time out of range: target=")); nanoLog.print(newTarget);
     nanoLog.print(F(" C time=")); nanoLog.print(newDuration); nanoLog.println(F(" s"));
-    lastCommandSeq = incomingSeq; haveCommandSeq = true; lastHeartbeat = millis(); linkUp = true;
-    sendAck(seq, true); flushPendingEvents(); sendTelemetry();
-    return;
   }
   lastCommandSeq = incomingSeq; haveCommandSeq = true; lastHeartbeat = millis(); linkUp = true;
 #if WAFFLE_DEBUG
   Serial.print(F("[Nano] Accepted STATE seq=")); Serial.println(incomingSeq);
 #endif
   // Only overwrite target/duration from ESP32 when encoder is idle (not while user is editing)
-  if (encoderEditMode == 0 && pendingEncSteps == 0) {
+  // A change made on the encoder is sent to the ESP32 again with each state until the state echoes it (a lost
+  // frame must not let the ESP32's old value overwrite it).
+  if (pendingEncSteps != 0 && encoderEditMode == 0 && newTarget == targetC && newDuration == durationS) { pendingEncSteps = 0; encSendTries = 0; }
+  if (valuesOk && encoderEditMode == 0 && pendingEncSteps == 0) {
     setTarget(newTarget); durationS = newDuration;
   }
   bool requested = atoi(run) != 0;
@@ -910,7 +918,7 @@ void loop() {
         alarmArmed[i] = true;
       }
     }
-    if (!linkUp || faultSensor || !runRequested) heaterOn=false;
+    if (!linkUp || faultSensor || !runRequested || temperatureC >= limitMaxC + 10) heaterOn=false;  // the last one: independent of the target
     else if (temperatureC >= targetC + hysteresis) heaterOn=false;
     else if (temperatureC <= targetC - hysteresis) heaterOn=true;
     digitalWrite(relay_pin, heaterOn ? HIGH : LOW);

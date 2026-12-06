@@ -14,7 +14,7 @@ volatile uint32_t lastSyncEpoch = 0;
 
 static DNSServer dns;
 static bool arduinoOtaStarted = false, stationConnecting = false, stationWasConnected = false;
-static uint32_t stationStartedMs = 0;
+static uint32_t stationStartedMs = 0, apRetryMs = 0;
 
 static void onTimeSync(struct timeval *tv) { lastSyncEpoch = (uint32_t)tv->tv_sec; }
 
@@ -27,7 +27,12 @@ void configureTime() {
   if (ntpEnabled && WiFi.status() == WL_CONNECTED) configTzTime(rule, ntpServerName.c_str());
 }
 
+// The setup network is open, so it skips the login only while there is nothing to protect: login off, or no saved
+// Wi-Fi yet (first setup). With login on and a saved network (e.g. the router was down for a while) it needs the login.
+bool apOpenAccess() { return apMode && (!authEnabled || !prefString("ssid", "").length()); }
+
 void startPortal() {
+  apRetryMs = millis();
   stationConnecting = false;
   stationWasConnected = false;
   apMode = true;
@@ -70,11 +75,35 @@ void netStationTick(uint32_t now) {
     if (WiFi.status() == WL_CONNECTED) {
       stationConnecting = false;
       stationWasConnected = true;
+      if (apMode) {  // back on the home network: close the setup network
+        apMode = false;
+        dns.stop();
+        WiFi.softAPdisconnect(true);
+        WiFi.mode(WIFI_STA);
+        Serial.println(F("[ESP] Home Wi-Fi is back; setup AP closed"));
+      }
       configureTime();
       Serial.printf("[ESP] Wi-Fi connected, IP %s, RSSI %d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
     } else if (now - stationStartedMs >= 15000) {
-      Serial.println(F("[ESP] Wi-Fi connection timed out; starting setup AP"));
-      startPortal();
+      if (apMode) {  // a retry from the setup network failed: stay there and try again later
+        stationConnecting = false;
+        apRetryMs = now;
+      } else {
+        Serial.println(F("[ESP] Wi-Fi connection timed out; starting setup AP"));
+        startPortal();
+      }
+    }
+  } else if (apMode && now - apRetryMs >= 60000 && WiFi.softAPgetStationNum() == 0) {
+    // The router may simply have been slow to come back (a power cut): with a saved network and nobody using the
+    // setup network, try it again every minute.
+    const String s = prefString("ssid", "");
+    if (s.length()) {
+      Serial.printf("[ESP] Setup AP idle; retrying Wi-Fi '%s'\n", s.c_str());
+      stationConnecting = true;
+      stationStartedMs = now;
+      WiFi.begin(s.c_str(), prefString("wifiPass", "").c_str());
+    } else {
+      apRetryMs = now;
     }
   } else if (!apMode && WiFi.status() != WL_CONNECTED) {
     if (stationWasConnected) Serial.println(F("[ESP] Wi-Fi lost; retrying for 15 seconds"));

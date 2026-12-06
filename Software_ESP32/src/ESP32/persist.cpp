@@ -47,7 +47,8 @@ uint32_t countersSig = 0, sigChangedMs = 0;
 bool sigPending = false;
 
 // Snapshot being written, one sector per persistTick().
-uint8_t *jobBuf = nullptr;
+uint8_t *jobBuf = nullptr;   // the running job (null = none); points into jobPool
+uint8_t *jobPool = nullptr;  // one slot-sized buffer, allocated once at boot: later the heap is too fragmented for 20 KB
 uint32_t jobSectors = 0, jobDone = 0, jobSlot = 0;
 
 // Set when a snapshot was restored: the gap to the real time is corrected once the clock is synced.
@@ -203,15 +204,15 @@ void fixGap() {
 }
 
 void abortJob() {
-  free(jobBuf);
   jobBuf = nullptr;
 }
 
 // Serializes everything into one slot-sized buffer.
 bool startJob() {
   abortJob();
-  jobBuf = (uint8_t *)malloc(kSlotBytes);
-  if (!jobBuf) return false;
+  if (!jobPool) jobPool = (uint8_t *)malloc(kSlotBytes);
+  if (!jobPool) return false;
+  jobBuf = jobPool;
   memset(jobBuf, 0xFF, kSlotBytes);
   uint8_t *p = jobBuf + sizeof(Header);
   Header h = {};
@@ -277,6 +278,7 @@ bool jobStep() {
 void persistBegin() {
   part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)0x40, "stats");
   restoreCounters();
+  if (part && !jobPool) jobPool = (uint8_t *)malloc(kSlotBytes);
   if (part) {
     slotCount = part->size / kSlotBytes;
     if (slotCount) restoreSnapshot();
