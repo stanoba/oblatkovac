@@ -5,7 +5,9 @@
 
 // History, activity log, heater events and baking statistics. Kept in RAM and saved to flash by persist.cpp, so they
 // survive a restart or power loss; the statistics count since the last reset (statsReset()).
-struct Sample { uint32_t sec; int16_t temp10; int16_t set10; uint8_t heater; uint8_t lid; uint8_t run; };
+// temp10 is the median of the 1 s readings in the 10 s window; tmin10/tmax10 their extremes (tenths of a degree),
+// tsd10 their population standard deviation in 0.1 degree steps and tn how many readings there were.
+struct Sample { uint32_t sec; int16_t temp10; int16_t set10; int16_t tmin10, tmax10; uint8_t tsd10, tn; uint8_t heater; uint8_t lid; uint8_t run; };
 struct Activity { uint32_t sec; uint32_t epoch; int32_t value; char type[20]; };
 struct HeaterEvent { uint32_t sec; uint8_t state; uint8_t baseline; };
 

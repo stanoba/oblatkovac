@@ -62,26 +62,53 @@ static void collectTemp(uint32_t now) {
   if (!isnan(tempC) && tempWinN < 10) tempWin[tempWinN++] = tempC;
 }
 
-static float sampleTemp() {
-  float t = tempC;
-  if (!isnan(t) && tempWinN >= 3) {
-    for (uint8_t i = 1; i < tempWinN; i++)  // insertion sort of at most 10 values
+struct TempStats { int16_t med10, min10, max10; uint8_t sd10, n; };
+
+static TempStats sampleTemp() {
+  TempStats r = {-32768, 0, 0, 0, 0};
+  const uint8_t n = tempWinN;
+  tempWinN = 0;
+  if (n == 0) {
+    if (!isnan(tempC)) r.med10 = r.min10 = r.max10 = (int16_t)(tempC * 10);
+    return r;
+  }
+  double sum = 0, sq = 0;
+  for (uint8_t i = 0; i < n; i++) { sum += tempWin[i]; sq += (double)tempWin[i] * tempWin[i]; }
+  const double mean = sum / n;
+  const double var = sq / n - mean * mean;
+  float mn = tempWin[0], mx = tempWin[0];
+  for (uint8_t i = 1; i < n; i++) { if (tempWin[i] < mn) mn = tempWin[i]; if (tempWin[i] > mx) mx = tempWin[i]; }
+  float med = tempWin[n - 1];  // fewer than 3 readings: the latest one, like the live value
+  if (n >= 3 && !isnan(tempC)) {
+    for (uint8_t i = 1; i < n; i++)  // insertion sort of at most 10 values
       for (uint8_t j = i; j > 0 && tempWin[j - 1] > tempWin[j]; j--) {
         const float x = tempWin[j];
         tempWin[j] = tempWin[j - 1];
         tempWin[j - 1] = x;
       }
-    t = tempWin[tempWinN / 2];
+    med = tempWin[n / 2];
+  } else if (!isnan(tempC)) {
+    med = tempC;
   }
-  tempWinN = 0;
-  return t;
+  if (isnan(tempC)) return r;  // sensor lost right now: a gap, like before
+  const int sd = var > 0 ? (int)(sqrt(var) * 10 + 0.5) : 0;
+  r.med10 = (int16_t)(med * 10);
+  r.min10 = (int16_t)(mn * 10);
+  r.max10 = (int16_t)(mx * 10);
+  r.sd10 = sd > 255 ? 255 : sd;
+  r.n = n;
+  return r;
 }
 
 static void addSample() {
   Sample &s = history.push();
   s.sec = uptimeS();
-  const float t = sampleTemp();
-  s.temp10 = isnan(t) ? -32768 : (int16_t)(t * 10);
+  const TempStats t = sampleTemp();
+  s.temp10 = t.med10;
+  s.tmin10 = t.min10;
+  s.tmax10 = t.max10;
+  s.tsd10 = t.sd10;
+  s.tn = t.n;
   s.set10 = (int16_t)(targetC * 10);
   s.heater = currentIndicatorState();
   s.lid = (!lidClosed || lidOpenedSinceSample) ? 1 : 0;

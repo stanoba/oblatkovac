@@ -9,4 +9,5 @@ class ChunkedOut;
 void writeStatus(ChunkedOut &out, bool live);
 void writeHistory(ChunkedOut &out, uint32_t from);  // samples newer than uptime second `from` (0 = all)
 void writeEvents(ChunkedOut &out);
+void writeExport(ChunkedOut &out);                   // everything stored, for analysis (GET /api/export)
 void writeMetrics(ChunkedOut &out);                  // Prometheus text format 0.0.4

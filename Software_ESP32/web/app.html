@@ -240,6 +240,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
         <div class="ranges"><button data-range="900" class="active">15m</button><button data-range="1800">30m</button><button data-range="3600">1h</button><button data-range="10800">3h</button></div>
         <label class="check"><input id="showActual" type="checkbox" checked><span data-i18n="temperature">Teplota</span></label>
         <label class="check"><input id="showTarget" type="checkbox" checked><span data-i18n="targetShort">Cieľ</span></label>
+        <a class="chip" href="/api/export" download data-title="exportData"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></a>
       </div>
     </div>
     <div id="chartWrap" class="chartwrap"><svg id="chart"></svg><div id="tip" class="tip hidden"></div></div>

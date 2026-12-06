@@ -183,6 +183,18 @@ static void sendEvents() {
   writeEvents(out);
 }
 
+static void sendExport() {
+  if (!authorized()) return;
+  struct tm tmNow;
+  char name[48] = "oblatkovac-export.json";
+  if (getLocalTime(&tmNow, 0)) strftime(name, sizeof name, "oblatkovac-%Y-%m-%d.json", &tmNow);
+  server.sendHeader("Content-Disposition", String("attachment; filename=\"") + name + "\"");
+  server.sendHeader("Cache-Control", "no-store");
+  beginStream("application/json");
+  ChunkedOut out(sendToClient);
+  writeExport(out);
+}
+
 static void handleMetrics() {
   beginStream("text/plain; version=0.0.4; charset=utf-8");
   ChunkedOut out(sendToClient);
@@ -533,6 +545,7 @@ void webBegin() {
   server.on("/api/status", HTTP_GET, sendStatus);
   server.on("/api/history", HTTP_GET, sendHistory);
   server.on("/api/events", HTTP_GET, sendEvents);
+  server.on("/api/export", HTTP_GET, sendExport);
   server.on("/api/language", HTTP_ANY, handleLanguage);
   server.on("/api/translations", HTTP_GET, handleTranslations);
   server.on("/api/settings", HTTP_POST, handleSet);

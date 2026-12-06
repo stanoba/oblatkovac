@@ -3,7 +3,7 @@
 Wafer maker controller made of two boards: an ESP32-C3 with a web interface and an
 Arduino Nano that handles the inputs, the relay and the OLED. The original
 Nano-only firmware in [`Software/`](../Software/) is unchanged and independent of
-this project. Current firmware version: **0.3.0** (`include/firmware_version.h`).
+this project. Current firmware version: **0.4.0** (`include/firmware_version.h`).
 
 - [Screenshots](#screenshots)
 - [Responsibilities and safety behavior](#responsibilities-and-safety-behavior)
@@ -133,8 +133,9 @@ setup network. See [Build and upload](#build-and-upload) for choosing the board.
 
 - The countdown starts when the lid is closed after having been open with a
   preheated plate (set temperature reached during the current run), i.e. after
-  pouring. Reaching the setpoint with the lid closed does not start it. The Nano reports a lid change immediately, so the
-  running countdown appears on the display within roughly half a second.
+  pouring. Reaching the setpoint with the lid closed does not start it. The Nano debounces the lid contact for 300 ms
+  (`WAFFLE_LID_DEBOUNCE_MS`, so flicker counts as one opening) and then reports a lid change immediately, so the
+  running countdown appears on the display within roughly one second.
 - The remaining time is shown rounded down to whole seconds: it drops as soon as
   the bake starts and reads `0` during the last second. The beep comes after the
   full set time, and then the overtime counts up (`+ N s`).
@@ -235,19 +236,46 @@ Statistics, history and log survive a restart or power loss:
 
 - **Counters** (about 100 bytes) go to NVS 5 s after a wafer, a lid opening or a
   cycle was counted, and with every snapshot.
-- **History and logs** (about 13 KB) go to the `stats` partition: a ring of 8 slots
-  of 4 sectors; each snapshot goes to the next slot, with a sequence number and CRC32,
+- **History and logs** (about 16 KB; a history sample is 10 bytes: median, min/max
+  offset, standard deviation and reading count of the 10 s window) go to the `stats`
+  partition: a ring of 6 slots of 5 sectors (20 KB each, 128 KB partition); each snapshot goes to the next slot, with a sequence number and CRC32,
   so an interrupted write leaves the previous snapshot valid. Written every 5 minutes
   while a run is on (or after new log entries), at most 60 s after a stop or a
   reset, and at once before a restart, settings change that restarts, or firmware
   update (web or ArduinoOTA). A snapshot with a different format is ignored.
-- Wear: every sector is erased once per 8 snapshots; flash is rated for at least
-  100 000 erases, so about 800 000 snapshots, or 7 years of a snapshot every 5
-  minutes around the clock (more than 20 years at 8 hours a day).
+- Wear: every sector is erased once per 6 snapshots; flash is rated for at least
+  100 000 erases, so about 600 000 snapshots, or 5.7 years of a snapshot every 5
+  minutes around the clock (about 17 years at 8 hours a day).
 - After a power cut the graph shows a break where the device was off; the clock of
   the statistics continues, and is corrected once NTP is synced. A power cut loses
   at most the last 5 minutes of graph and log; the counters stay exact.
 - Factory reset erases the saved data too.
+
+## Data export
+
+The download icon in the header of the temperature chart (dashboard) saves
+`oblatkovac-YYYY-MM-DD.json` (`GET /api/export`, login required, streamed, no secrets: no Wi-Fi
+or login passwords). It is meant for analysis, for example by an AI agent; give the agent
+[docs/ANALYZE_EXPORT.md](docs/ANALYZE_EXPORT.md) with it, which explains the data, the pitfalls and a
+step-by-step analysis (it also works as an agent skill). Structure:
+
+- `meta`: format, firmware, export time, timezone, device name, `clockNowS` and
+  `epochAtClock0` (Unix time = `epochAtClock0` + `sec`; `null` while the clock is not
+  synced), units, plain-English `notes` and a description of every sample column.
+- `settings`: target, duration, temperature range, presets, heater power, auto-off, lid
+  direction, safe temperature.
+- `stats`: counters, averages, cycle times, heater time, energy, stability, `per10`
+  (`null` where a value is not available).
+- `deviation`: computed on the device over samples with a run on, for all of them
+  (`running`) and for those with the heater state *ready* (`ready`): `count`,
+  `meanErrorC` (median temperature minus setpoint), `sdErrorC`, `maxOverC`, `maxUnderC`.
+- `events`: `activities` (`sec`, `epoch`, `type`, `value`) and `heater`
+  (`sec`, `state`, `baseline`).
+- `samples`: `columns` and `rows`, one row per 10 s, at most 3 hours:
+  `sec`, `epoch`, `temp` (median of the 1 s readings, °C), `min`, `max`, `sd`
+  (standard deviation of those readings), `n` (readings in the window), `set`,
+  `err` (`temp` − `set`), `heater` (0 idle, 1 heating, 2 ready), `lid` (0 closed, 1 open
+  or opened within the 10 s), `run` (0/1). A row with `temp` `null` is a gap.
 
 ## Login and security
 
@@ -417,6 +445,7 @@ POST bodies are `application/x-www-form-urlencoded`, except the firmware upload.
 | `POST /savewifi` (`ssid`, `pass`) | Save Wi-Fi and restart | login; open in setup mode |
 | `GET /api/wifi-scan` (`start=1`) | Scan for networks | login; open in setup mode |
 | `GET /api/status` (`live=1`: without the Settings values), `/api/history` (`from`), `/api/events` | Dashboard data | login |
+| `GET /api/export` | Download everything stored as one JSON file (see *Data export*) | login |
 | `POST /api/control` (`cmd=RUN` or `STOP`) | Start or stop; GET returns 405 | login |
 | `POST /api/settings` (`target`, `duration`) | Bake settings | login |
 | `POST /api/save-settings` | All Settings page values | login |

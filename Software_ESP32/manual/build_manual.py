@@ -16,7 +16,7 @@ CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 T = {
     "en": {
-        "lang": "en", "title": "Oblátkovač – quick guide", "subtitle": "Wafer maker controller · firmware 0.3",
+        "lang": "en", "title": "Oblátkovač – quick guide", "subtitle": "Wafer maker controller · firmware 0.4",
         "front": "Front panel", "back": "Back panel",
         "f1": "Display", "f1d": "Explained below.",
         "f2": "Status LED", "f2d": "Machine state, see the colours on page 2.",
@@ -72,6 +72,7 @@ T = {
                           "zeroes the counters and statistics (tap twice); the graph stays. Everything is kept over a power cut."),
             ("Settings", "Temperature range, presets, heater power, auto-off, lid sensor direction, login, time, "
                          "firmware update, Wi-Fi and restart."),
+            ("Data export", "The download icon at the temperature chart saves statistics, settings, events and temperature history as a JSON file for analysis."),
         ],
         "safety": "Safety", "sf": [
             "The heater switches off at once on Stop, a thermometer fault, a lost connection between the boards and "
@@ -82,7 +83,7 @@ T = {
         "hero": "Dashboard in the browser",
     },
     "sk": {
-        "lang": "sk", "title": "Oblátkovač – stručný návod", "subtitle": "Ovládač oblátkovača · firmvér 0.3",
+        "lang": "sk", "title": "Oblátkovač – stručný návod", "subtitle": "Ovládač oblátkovača · firmvér 0.4",
         "front": "Predný panel", "back": "Zadný panel",
         "f1": "Displej", "f1d": "Vysvetlenie nižšie.",
         "f2": "Stavová LED", "f2d": "Stav stroja, farby nájdeš na 2. strane.",
@@ -139,6 +140,7 @@ T = {
                         "vynuluje počítadlá a štatistiky (stlač dvakrát), graf ostane. Všetko sa uchová aj pri výpadku napätia."),
             ("Nastavenia", "Rozsah teplôt, predvoľby, výkon ohrevu, automatické vypnutie, smer snímača veka, "
                            "prihlásenie, čas, aktualizácia firmvéru, Wi-Fi a reštart."),
+            ("Export dát", "Ikona sťahovania pri grafe teploty uloží štatistiky, nastavenia, udalosti a históriu teploty ako súbor JSON na analýzu."),
         ],
         "safety": "Bezpečnosť", "sf": [
             "Ohrev sa hneď vypne pri Stop, poruche teplomera, strate spojenia medzi doskami a pri 10 °C nad "

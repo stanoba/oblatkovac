@@ -18,6 +18,10 @@
 #define WAFFLE_MIN_BAKE_TIME_S 10       //10
 #define WAFFLE_MAX_BAKE_TIME_S 90       //90
 
+// The lid contact must read the same for this long before a change counts (a flickering contact is one opening).
+#ifndef WAFFLE_LID_DEBOUNCE_MS
+#define WAFFLE_LID_DEBOUNCE_MS 300UL
+#endif
 #define WAFFLE_ENCODER_EDIT_TIMEOUT_MS 10000UL  // Exit edit mode after 10 s idle.
 // Buzzer: setpoint reached = 2 short beeps, bake time over = 1 long; faults, once each: overtemperature = 5 short,
 // sensor = 4 short, link to the ESP32 lost during a run = 2 short and a long one.

@@ -10,8 +10,8 @@
 namespace {
 
 const uint32_t kMagic = 0x54534657;  // "WFST"
-const uint16_t kVersion = 1;
-const uint32_t kSector = 4096, kSlotSectors = 4, kSlotBytes = kSector * kSlotSectors;
+const uint16_t kVersion = 2;
+const uint32_t kSector = 4096, kSlotSectors = 5, kSlotBytes = kSector * kSlotSectors;
 const uint32_t kSnapshotMs = 300000UL;    // while a run is on
 const uint32_t kUrgentMinMs = 60000UL;    // at least this long between two snapshots, whatever the reason
 const uint32_t kCounterDebounceMs = 5000UL;
@@ -24,7 +24,8 @@ struct __attribute__((packed)) Header {
   uint32_t clockS, epoch, firstHistSec;
   uint16_t nHist, nAct, nHeat, nLog, nDone;
 };
-struct __attribute__((packed)) PSample { uint16_t dSec; int16_t temp10, set10; uint8_t flags; };
+// tmin/tmax are offsets from the median temp10 in tenths of a degree (clamped to +-127).
+struct __attribute__((packed)) PSample { uint16_t dSec; int16_t temp10, set10; int8_t dMin, dMax; uint8_t tsd, tn, flags; };
 struct __attribute__((packed)) PHeat { uint32_t sec; uint8_t state, baseline; };
 struct __attribute__((packed)) PCounters {
   uint16_t version, size;
@@ -142,6 +143,10 @@ void restoreSnapshot() {
       s.sec = sec;
       s.temp10 = ps.temp10;
       s.set10 = ps.set10;
+      s.tmin10 = ps.temp10 == -32768 ? 0 : ps.temp10 + ps.dMin;
+      s.tmax10 = ps.temp10 == -32768 ? 0 : ps.temp10 + ps.dMax;
+      s.tsd10 = ps.tsd;
+      s.tn = ps.tn;
       s.heater = ps.flags & 3;
       s.lid = (ps.flags >> 2) & 1;
       s.run = (ps.flags >> 3) & 1;
@@ -165,6 +170,8 @@ void restoreSnapshot() {
       m.sec = restoreClock;
       m.temp10 = -32768;
       m.set10 = history.size() > 1 ? history[history.size() - 2].set10 : (int16_t)(targetC * 10);  // keep the target line flat
+      m.tmin10 = m.tmax10 = 0;
+      m.tsd10 = m.tn = 0;
       m.heater = m.lid = m.run = 0;
     }
     restoredEpoch = best.epoch;
@@ -222,7 +229,11 @@ bool startJob() {
   for (uint16_t i = 0; i < h.nHist; i++, p += sizeof(PSample)) {
     const Sample &s = history[i];
     const uint32_t d = i ? s.sec - history[i - 1].sec : 0;
-    PSample ps = {(uint16_t)(d > 65535 ? 65535 : d), s.temp10, s.set10, (uint8_t)((s.heater & 3) | ((s.lid & 1) << 2) | ((s.run & 1) << 3))};
+    const bool gap = s.temp10 == -32768;
+    const int dMin = gap ? 0 : s.tmin10 - s.temp10, dMax = gap ? 0 : s.tmax10 - s.temp10;
+    PSample ps = {(uint16_t)(d > 65535 ? 65535 : d), s.temp10, s.set10,
+                  (int8_t)(dMin < -127 ? -127 : (dMin > 127 ? 127 : dMin)), (int8_t)(dMax < -127 ? -127 : (dMax > 127 ? 127 : dMax)),
+                  s.tsd10, s.tn, (uint8_t)((s.heater & 3) | ((s.lid & 1) << 2) | ((s.run & 1) << 3))};
     memcpy(p, &ps, sizeof ps);
   }
   for (uint16_t i = 0; i < h.nAct; i++, p += sizeof(Activity)) memcpy(p, &activities[i], sizeof(Activity));

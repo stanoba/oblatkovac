@@ -829,11 +829,16 @@ void loop() {
   // HIGH means the lid is closed (original PCB). For the other wiring the ESP32 turns the reported state round
   // ("Lid sensor inverted" on its Settings page); the Nano itself only passes the contact on.
   bool rawClosed = digitalRead(reed_contact_pin) == HIGH;
-  if (rawClosed != prevLidClosed && now-lidTransitionAt >= 50) {
-    prevLidClosed=rawClosed; lidClosed=rawClosed; lidTransitionAt=now;
+  // Debounce: the contact must read the same for WAFFLE_LID_DEBOUNCE_MS before the lid counts as opened or closed,
+  // so a flickering contact is one opening, not a burst of them.
+  static bool lidRawLast = false, lidSeen = false;
+  if (!lidSeen) { lidSeen = true; lidRawLast = prevLidClosed = lidClosed = rawClosed; lidTransitionAt = now; }
+  if (rawClosed != lidRawLast) { lidRawLast = rawClosed; lidTransitionAt = now; }
+  if (rawClosed != prevLidClosed && now-lidTransitionAt >= WAFFLE_LID_DEBOUNCE_MS) {
+    prevLidClosed=rawClosed; lidClosed=rawClosed;
     if (!lidClosed) openStartedAt=now;
     else if (openStartedAt) { lidOpenSeconds=(now-openStartedAt)/1000; openStartedAt=0; }
-  } else if (rawClosed == prevLidClosed && now-lidTransitionAt >= 50) lidClosed=rawClosed;
+  }
 
 #if WAFFLE_DEBUG_TIMING
   static bool loggedLid = false;
