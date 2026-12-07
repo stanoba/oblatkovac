@@ -118,6 +118,7 @@ static void addSample() {
   s.lid = (!lidClosed || lidOpenedSinceSample) ? 1 : 0;
   lidOpenedSinceSample = false;
   s.run = runEnabled ? 1 : 0;
+  s.ready = (runEnabled && initialPreheatDone) ? 1 : 0;
 }
 
 void statsSampleTick(uint32_t now) {

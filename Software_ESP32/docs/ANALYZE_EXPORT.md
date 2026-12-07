@@ -33,17 +33,18 @@ Repository: <https://github.com/stanoba/oblatkovac> (branch `dev` has the newest
 | `meta` | format, firmware, export time, `clockNowS` (statistics clock now, continues across restarts), `realUptimeS` (seconds since the last physical start of the ESP32, i.e. how long the current session has run), `epochAtClock0`, `sampleIntervalS` (10), `limits` (buffer sizes: samples 1080, activities 100, heater events 200; a list that long has lost its oldest entries), `units`, `columns` (one-line description of every sample column), `notes` |
 | `settings` | `target`, `duration` (bake time s), `minTemp`/`maxTemp`, presets, `coilW` (heater W), `autoOffMin`, `safeTemp` |
 | `stats` | counters since the **last statistics reset**: `completed`, `openingEvents`, `bakeAvgS`, `lidOpenAvgS`, `ratePerHour`, `cycleAvgS/MinS/MaxS`, `heaterOnS`, `readyS`, `energyWh`, `stabilityPct` (share of the time in state "ready" that the temperature was within 5 °C of the setpoint), `per10` (wafers completed in each of the last six 10-minute windows, oldest first) |
-| `deviation` | device-side summary of `err` for `running` (run = 1) and `ready` (heater state 2): `count`, `meanErrorC`, `sdErrorC`, `maxOverC`, `maxUnderC` |
+| `deviation` | device-side summary of `err` for `running` and `ready` (run = 1 and ready = 1, the baking period) and `preheat` (run = 1, ready = 0): `count`, `meanErrorC`, `sdErrorC`, `maxOverC`, `maxUnderC` |
 | `events.activities` | log: `{sec, epoch, type, value}` in time order |
 | `events.heater` | heater state changes `{sec, state, baseline}` |
 | `samples` | `{columns:[…], rows:[[…]]}`, one row per 10 s, newest last, at most 1080 rows (3 h) |
 
-Sample columns: `sec, epoch, temp, min, max, sd, n, set, err, heater, lid, run`.
+Sample columns: `sec, epoch, temp, min, max, sd, n, set, err, heater, lid, run, ready` (`ready` exists from export format version 2; in version 1 files use `heater == 2` as an approximation, which misses the moments the relay is on).
 
 - `sec`: seconds on the device's statistics clock. It continues across restarts. `Unix time = meta.epochAtClock0 + sec` (null when the clock was never synced). `epoch` is that value per row.
 - `temp`: **median** of the 1 s readings in the 10 s window (°C). `min`, `max`: extremes of those readings. `sd`: population standard deviation of them. `n`: how many readings (normally 10).
 - `set`: setpoint. `err = temp - set` (positive = hotter than the setpoint).
-- `heater`: 0 idle (stopped or not yet preheated), 1 heating (relay on), 2 ready (setpoint reached in this run; the relay still cycles to hold it).
+- `heater`: the indicator colour. 0 idle (stopped), 1 heating (preheat, or the relay is on), 2 holding (preheated, relay off). During baking it flips between 1 and 2 with the relay, so it is **not** a preheat flag.
+- `ready`: 1 while a run is on and its preheat is over (setpoint reached), for the whole baking period; 0 in the preheat and when stopped.
 - `lid`: 0 closed, 1 open **or opened at any point in the window**.
 - `run`: 1 while a run is on.
 - `temp = null`: a gap (sensor fault, or the device was off between two snapshots); heater, lid, run are 0 there.
@@ -53,7 +54,7 @@ Activity types you will meet: `run_started`, `run_stopped`, `heater_on`, `heater
 ## Pitfalls
 
 1. **Counters, events and samples can cover different periods.** Counters and `stats` survive restarts and are zeroed only by a statistics reset; the graph and events are limited to 3 h / 100 log entries, and a firmware update that changes the format can drop them. Do not divide `stats` by the sample period.
-2. `deviation.running` includes the preheat phase (large negative errors). For regulation quality use `deviation.ready` or filter yourself (`run == 1 and heater == 2`).
+2. `deviation.running` and `deviation.ready` exclude the preheat phase (version 2; it is in `deviation.preheat`). In older files `running` includes the preheat with large negative errors: filter yourself (`run == 1 and ready == 1`).
 3. A power cut shows as a `temp = null` row; do not interpolate across it.
 4. `lid` is a 10 s resolution flag. For exact lid timing use the `lid_open` / `lid_closed` events, which have second resolution. Bursts of several events in one second are contact flicker on firmware older than the 300 ms lid debounce.
 5. `sd`, `min`, `max` describe noise **within** a window. Large spread with a normal median means a few bad readings (electrical interference, often from a USB-powered Nano, relay switching or the lid/sensor cable), not a real temperature swing.
@@ -61,17 +62,17 @@ Activity types you will meet: `run_started`, `run_stopped`, `heater_on`, `heater
 7. `epoch` from an unsynced clock is null; fall back to `sec`.
 8. `events.heater` entries with `baseline: true` are the first state reported after the device started, not a relay switch.
 9. Log entries can come from before a firmware update or from an earlier configuration (the log survives restarts). A `device_boot` event marks every start, and `value` tells power-cut (1, 9) from software restart (3) or crash (4 to 7). Do not blame today's firmware for entries before the last `device_boot` without checking `meta.firmware` and the date.
-10. After a restart the old entries can move by a second or two between two exports: once the clock is synced, the restored data is aligned to the real time (the device was off a little longer than first assumed), so `epochAtClock0` and old `sec` values change slightly. Compare entries by `epoch` when it is present.
+10. After a restart, once the clock is synced the statistics clock is moved forward by the time the device was really off, so `epochAtClock0` and the `sec` of entries recorded after the restart change; older entries keep their `sec`. Compare entries by `epoch` when it is present. Files from firmware before this fix can have many early rows with `sec = 0` and one identical `epoch`: their time is unknown, ignore it.
 11. The activity log holds only the last 100 entries; if `len(activities) == meta.limits.activities`, the start of the session is missing.
 
 ## How to analyse
 
 1. **Validate**: row count, `epoch` monotonic, gaps (`temp` null), windows with `n < 10`, whether `meta.exportedAt…` and the last `sec` agree, whether a `stats_reset` event splits the data.
 2. **Phases**: from `events.heater` and `events.activities`: preheat (`run_started` → `temp_reached`), holding at setpoint, baking cycles (`lid_closed` → `timer_done` → `bake_complete`), stop.
-3. **Regulation quality** (rows with `run == 1`, `heater == 2`, `temp` not null): mean and SD of `err`, max over/under, share of time within ±2 °C, how fast the plate recovers to the setpoint after a lid opening (rows after each `lid_open`).
+3. **Regulation quality** (rows with `run == 1`, `ready == 1`, `temp` not null): mean and SD of `err`, max over/under, share of time within ±2 °C, how fast the plate recovers to the setpoint after a lid opening (rows after each `lid_open`).
 4. **Wafer cycles**: differences of consecutive `bake_complete` `sec` (the device ignores gaps over 300 s as breaks), bake duration vs. `settings.duration`, trend over the session, wafers per hour.
 5. **Lid openings**: count `lid_open` events, durations from `lid_closed.value`, temperature drop after an opening (`temp` in the next 20 s vs. the row before).
-6. **Heater**: relay duty (`heater == 1` share of ready time), cycle period from `events.heater` timestamps, energy `heaterOnS × coilW / 3600`.
+6. **Heater**: relay duty (share of `ready == 1` rows with `heater == 1`, a 10 s snapshot), cycle period from `events.heater` timestamps, energy `heaterOnS × coilW / 3600`.
 7. **Measurement quality**: median and worst `max - min` per window, share of windows over 5 °C; see pitfall 5.
 
 Report: what the data covers (period, number of wafers, setpoint), the key numbers, anything unusual, and the limits above. State clearly when a conclusion rests on few rows.
@@ -95,7 +96,7 @@ if len(ev) >= lim.get("activities", 100):
 boots = ev[ev["type"] == "device_boot"]
 print("device starts in the log:", [(int(r.sec), int(r.value)) for r in boots.itertuples()])
 
-ready = df[(df["run"] == 1) & (df["heater"] == 2) & df["temp"].notna()]
+ready = df[(df["run"] == 1) & (df["ready"] == 1) & df["temp"].notna()]
 print("ready: n=%d mean err=%.2f sd=%.2f max over=%.2f max under=%.2f" % (
     len(ready), ready["err"].mean(), ready["err"].std(ddof=0), ready["err"].max(), ready["err"].min()))
 

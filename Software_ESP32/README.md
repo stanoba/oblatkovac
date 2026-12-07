@@ -266,16 +266,18 @@ step-by-step analysis (it also works as an agent skill). Structure:
   direction, safe temperature.
 - `stats`: counters, averages, cycle times, heater time, energy, stability, `per10`
   (`null` where a value is not available).
-- `deviation`: computed on the device over samples with a run on, for all of them
-  (`running`) and for those with the heater state *ready* (`ready`): `count`,
+- `deviation`: computed on the device over samples with a run on, split by `ready` (the
+  preheat is over): `running` and `ready` = the baking period, `preheat` = before the
+  setpoint was first reached: `count`,
   `meanErrorC` (median temperature minus setpoint), `sdErrorC`, `maxOverC`, `maxUnderC`.
 - `events`: `activities` (`sec`, `epoch`, `type`, `value`) and `heater`
   (`sec`, `state`, `baseline`).
 - `samples`: `columns` and `rows`, one row per 10 s, at most 3 hours:
   `sec`, `epoch`, `temp` (median of the 1 s readings, °C), `min`, `max`, `sd`
   (standard deviation of those readings), `n` (readings in the window), `set`,
-  `err` (`temp` − `set`), `heater` (0 idle, 1 heating, 2 ready), `lid` (0 closed, 1 open
-  or opened within the 10 s), `run` (0/1). A row with `temp` `null` is a gap.
+  `err` (`temp` − `set`), `heater` (indicator: 0 idle, 1 heating = preheat or relay on,
+  2 holding = preheated, relay off), `lid` (0 closed, 1 open or opened within the 10 s),
+  `run` (0/1), `ready` (1 = preheat over, the whole baking period, whatever the relay does). A row with `temp` `null` is a gap.
 
 ## Login and security
 

@@ -178,7 +178,7 @@ void writeExport(ChunkedOut &o) {
   const uint32_t epochNow = synced ? (uint32_t)mktime(&tmNow) : 0;
   const uint32_t epoch0 = synced ? epochNow - clockNow : 0;  // epoch = epoch0 + sec
 
-  o.raw("{\n  \"meta\": {\n    \"format\": \"oblatkovac-export\",\n    \"version\": 1,\n    \"firmware\": ").str(FIRMWARE_VERSION);
+  o.raw("{\n  \"meta\": {\n    \"format\": \"oblatkovac-export\",\n    \"version\": 2,\n    \"firmware\": ").str(FIRMWARE_VERSION);
   o.raw(",\n    \"exportedAtEpoch\": ");
   if (synced) o.u32(epochNow); else o.raw("null");
   o.raw(",\n    \"exportedAtIso\": ");
@@ -204,7 +204,8 @@ void writeExport(ChunkedOut &o) {
       "A row with temp = null is a gap (sensor fault, or the device was off between two snapshots); heater, lid and run are 0 there.",
       "temp is the median of the 1 s readings of the 10 s window; min, max and sd (population standard deviation) describe the spread of those n readings.",
       "err = temp - set in degrees C. meanErrorC in 'deviation' is the average of err over rows with run = 1; positive means hotter than the setpoint.",
-      "heater codes: 0 idle (not running or not yet preheated), 1 heating (relay on), 2 ready (preheated; relay may cycle to hold the setpoint).",
+      "heater codes (the indicator colour): 0 idle (not running), 1 heating (preheat, or the relay is on), 2 holding (preheated and the relay is off). During a run the relay switching moves heater between 1 and 2, so do not use heater to tell preheat from baking: use ready.",
+      "ready = 1 while a run is on and its preheat is over (setpoint reached), for the whole baking period whatever the relay does; ready = 0 in the preheat. deviation.preheat covers run = 1 and ready = 0, deviation.running and deviation.ready run = 1 and ready = 1.",
       "lid = 1 means the lid was open at the sample or opened at some point within its 10 s.",
       "events.activities are log entries (type, value) in time order; events.heater are heater state changes (baseline = true is the first state reported after the device started, not a real switch). meta.limits are the buffer sizes: when a list is that long, its oldest entries were dropped.",
       "Statistics count since the last statistics reset; history and events survive restarts. null means not available. How to analyse this file: docs/ANALYZE_EXPORT.md in the Oblatkovac repository."};
@@ -223,10 +224,11 @@ void writeExport(ChunkedOut &o) {
       {"n", "number of 1 s readings in the window (normally 10)"},
       {"set", "setpoint at the sample, degrees C"},
       {"err", "temp - set, degrees C, null when temp is null"},
-      {"heater", "0 idle, 1 heating, 2 ready (setpoint reached)"},
+      {"heater", "indicator: 0 idle, 1 heating (preheat or relay on), 2 holding (preheated, relay off)"},
       {"lid", "0 closed, 1 open (or opened during the window)"},
-      {"run", "0 stopped, 1 running"}};
-  for (uint8_t i = 0; i < 12; i++) {
+      {"run", "0 stopped, 1 running"},
+      {"ready", "0 not preheated yet or stopped, 1 preheated (setpoint reached in this run); the baking period"}};
+  for (uint8_t i = 0; i < 13; i++) {
     if (i) o.raw(",\n");
     o.raw("      ").str(kCols[i][0]).raw(": ").str(kCols[i][1]);
   }
@@ -256,17 +258,19 @@ void writeExport(ChunkedOut &o) {
     o.u32(counts[i]);
   }
 
-  DevAcc all, ready;
+  DevAcc all, ready, preheat;
   for (uint16_t i = 0; i < history.size(); i++) {
     const Sample &s = history[i];
     if (!s.run || s.temp10 == -32768) continue;
-    all.add(s.temp10 - s.set10);
-    if (s.heater == 2) ready.add(s.temp10 - s.set10);
+    (s.ready ? ready : preheat).add(s.temp10 - s.set10);
   }
-  o.raw("]\n  },\n  \"deviation\": {\n    \"basis\": \"samples with run=1 and a temperature; error = median temp - setpoint\",\n");
+  all = ready;  // running = the baking period, the preheat is reported on its own
+  o.raw("]\n  },\n  \"deviation\": {\n    \"basis\": \"samples with run=1 and a temperature; error = median temp - setpoint; running and ready = ready 1 (preheat excluded), preheat = ready 0\",\n");
   writeDev(o, "running", all);
   o.raw(",\n");
   writeDev(o, "ready", ready);
+  o.raw(",\n");
+  writeDev(o, "preheat", preheat);
 
   o.raw("\n  },\n  \"events\": {\n    \"activities\": [");
   for (uint16_t i = 0; i < activities.size(); i++) {
@@ -283,7 +287,7 @@ void writeExport(ChunkedOut &o) {
     o.raw("{\"sec\": ").u32(e.sec).raw(", \"state\": ").u32(e.state).raw(", \"baseline\": ").boolean(e.baseline).ch('}');
   }
   o.raw(heaterEvents.size() ? "\n    ]\n  },\n" : "]\n  },\n");
-  o.raw("  \"samples\": {\n    \"columns\": [\"sec\", \"epoch\", \"temp\", \"min\", \"max\", \"sd\", \"n\", \"set\", \"err\", \"heater\", \"lid\", \"run\"],\n    \"rows\": [");
+  o.raw("  \"samples\": {\n    \"columns\": [\"sec\", \"epoch\", \"temp\", \"min\", \"max\", \"sd\", \"n\", \"set\", \"err\", \"heater\", \"lid\", \"run\", \"ready\"],\n    \"rows\": [");
   for (uint16_t i = 0; i < history.size(); i++) {
     const Sample &s = history[i];
     const bool gap = s.temp10 == -32768;
@@ -294,7 +298,7 @@ void writeExport(ChunkedOut &o) {
     if (gap) o.raw("null, null, null, null"); else o.f1(s.temp10 / 10.0f).raw(", ").f1(s.tmin10 / 10.0f).raw(", ").f1(s.tmax10 / 10.0f).raw(", ").f1(s.tsd10 / 10.0f);
     o.raw(", ").u32(s.tn).raw(", ").f1(s.set10 / 10.0f).raw(", ");
     if (gap) o.raw("null"); else o.f1((s.temp10 - s.set10) / 10.0f);
-    o.raw(", ").u32(s.heater).raw(", ").u32(s.lid).raw(", ").u32(s.run).ch(']');
+    o.raw(", ").u32(s.heater).raw(", ").u32(s.lid).raw(", ").u32(s.run).raw(", ").u32(s.ready).ch(']');
   }
   o.raw(history.size() ? "\n    ]\n  }\n}\n" : "]\n  }\n}\n");
 }

@@ -7,7 +7,8 @@
 // survive a restart or power loss; the statistics count since the last reset (statsReset()).
 // temp10 is the median of the 1 s readings in the 10 s window; tmin10/tmax10 their extremes (tenths of a degree),
 // tsd10 their population standard deviation in 0.1 degree steps and tn how many readings there were.
-struct Sample { uint32_t sec; int16_t temp10; int16_t set10; int16_t tmin10, tmax10; uint8_t tsd10, tn; uint8_t heater; uint8_t lid; uint8_t run; };
+struct Sample { uint32_t sec; int16_t temp10; int16_t set10; int16_t tmin10, tmax10; uint8_t tsd10, tn; uint8_t heater; uint8_t lid; uint8_t run; uint8_t ready; };
+// ready = 1 while a run is on and its preheat is over (the whole baking period), independent of the relay switching.
 struct Activity { uint32_t sec; uint32_t epoch; int32_t value; char type[20]; };
 struct HeaterEvent { uint32_t sec; uint8_t state; uint8_t baseline; };
 

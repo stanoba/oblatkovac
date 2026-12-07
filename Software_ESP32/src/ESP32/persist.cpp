@@ -154,6 +154,7 @@ void restoreSnapshot() {
       s.heater = ps.flags & 3;
       s.lid = (ps.flags >> 2) & 1;
       s.run = (ps.flags >> 3) & 1;
+      s.ready = (((ps.flags >> 4) & 1) || s.heater == 2) ? 1 : 0;  // older snapshots have no ready bit
     }
     for (uint16_t i = 0; i < best.nAct && i < activities.capacity(); i++, p += sizeof(Activity)) {
       Activity &a = activities.push();
@@ -176,7 +177,7 @@ void restoreSnapshot() {
       m.set10 = history.size() > 1 ? history[history.size() - 2].set10 : (int16_t)(targetC * 10);  // keep the target line flat
       m.tmin10 = m.tmax10 = 0;
       m.tsd10 = m.tn = 0;
-      m.heater = m.lid = m.run = 0;
+      m.heater = m.lid = m.run = m.ready = 0;
     }
     restoredEpoch = best.epoch;
     gapFixPending = best.epoch != 0;
@@ -185,8 +186,10 @@ void restoreSnapshot() {
   }
 }
 
-// The device was off for longer than the assumed gap: move what was restored back in time by the difference, as soon as
-// the real time is known. Entries that would end up before time zero are put at zero (the web page shows only 3 hours).
+// The device was off for longer than the assumed gap: as soon as the real time is known, the statistics clock is moved
+// forward by the difference and what was recorded since the start (sec >= restoreClock) moves with it, so every restored
+// entry keeps its own second and the one time axis (epoch = epochAtClock0 + sec) stays right. Moving the restored data back
+// instead would push the oldest entries below zero, where they all collapsed to sec 0 with the same time.
 void fixGap() {
   const uint32_t epochNow = nowEpoch();
   if (!epochNow) return;
@@ -195,8 +198,9 @@ void fixGap() {
   if (epochAtRestore <= restoredEpoch + kRestoreGapS) return;
   const uint32_t shift = epochAtRestore - restoredEpoch - kRestoreGapS;
   auto move = [&](uint32_t &v) {
-    if (v < restoreClock) v = v > shift ? v - shift : 0;
+    if (v >= restoreClock) v += shift;
   };
+  statsSetClockBase(uptimeS() - bootUptimeS() + shift);
   for (uint16_t i = 0; i < history.size(); i++) move(history.at(i).sec);
   for (uint16_t i = 0; i < heaterEvents.size(); i++) move(heaterEvents.at(i).sec);
   for (uint16_t i = 0; i < activities.size(); i++) move(activities.at(i).sec);
@@ -237,7 +241,7 @@ bool startJob() {
     const int dMin = gap ? 0 : s.tmin10 - s.temp10, dMax = gap ? 0 : s.tmax10 - s.temp10;
     PSample ps = {(uint16_t)(d > 65535 ? 65535 : d), s.temp10, s.set10,
                   (int8_t)(dMin < -127 ? -127 : (dMin > 127 ? 127 : dMin)), (int8_t)(dMax < -127 ? -127 : (dMax > 127 ? 127 : dMax)),
-                  s.tsd10, s.tn, (uint8_t)((s.heater & 3) | ((s.lid & 1) << 2) | ((s.run & 1) << 3))};
+                  s.tsd10, s.tn, (uint8_t)((s.heater & 3) | ((s.lid & 1) << 2) | ((s.run & 1) << 3) | ((s.ready & 1) << 4))};
     memcpy(p, &ps, sizeof ps);
   }
   for (uint16_t i = 0; i < h.nAct; i++, p += sizeof(Activity)) memcpy(p, &activities[i], sizeof(Activity));
