@@ -201,9 +201,9 @@ void writeExport(ChunkedOut &o) {
   static const char *const kNotes[] = {
       "Times: 'sec' is seconds on the device's statistics clock, which continues across restarts. Unix time = epochAtClock0 + sec when epochAtClock0 is not null.",
       "samples.rows has one row per 10 s while the device ran, newest last, at most 3 hours (1080 rows). Columns are described in meta.columns.",
-      "A row with temp = null is a gap (sensor fault, or the device was off between two snapshots); heater, lid and run are 0 there.",
+      "A row with temp = null is a gap (sensor fault, or the device was off between two snapshots); heater, lid, run and ready are 0 there.",
       "temp is the median of the 1 s readings of the 10 s window; min, max and sd (population standard deviation) describe the spread of those n readings.",
-      "err = temp - set in degrees C. meanErrorC in 'deviation' is the average of err over rows with run = 1; positive means hotter than the setpoint.",
+      "err = temp - set in degrees C. meanErrorC in 'deviation' is the average of err over the rows of that group (see ready); positive means hotter than the setpoint.",
       "heater codes (the indicator colour): 0 idle (not running), 1 heating (preheat, or the relay is on), 2 holding (preheated and the relay is off). During a run the relay switching moves heater between 1 and 2, so do not use heater to tell preheat from baking: use ready.",
       "ready = 1 while a run is on and its preheat is over (setpoint reached), for the whole baking period whatever the relay does; ready = 0 in the preheat. deviation.preheat covers run = 1 and ready = 0, deviation.running and deviation.ready run = 1 and ready = 1.",
       "lid = 1 means the lid was open at the sample or opened at some point within its 10 s.",

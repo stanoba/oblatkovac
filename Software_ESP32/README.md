@@ -67,7 +67,10 @@ All screenshots show made-up sample data (network `HomeWiFi`, IP `192.168.1.50`,
   and OTA updates.
 - `nano` is the I/O controller. It reads the thermistor, lid sensor, encoder and
   buttons, drives the relay, buzzer and LEDs and renders the OLED. It regulates
-  the temperature itself (hysteresis 0.5 °C).
+  the temperature itself: it switches on the temperature expected about a minute
+  ahead (from its trend), within ±0.5 °C of the set temperature, and never heats
+  3 °C or more above it. `WAFFLE_PREDICTIVE_CONTROL 0` in `src/Arduino/config.h`
+  returns to plain hysteresis on the measured temperature.
 
 The Nano switches the heater off immediately:
 
@@ -417,7 +420,7 @@ installation so the ESP32 can import its EEPROM settings.
 | `WAFFLE_BUZZER_ALARM_REARM_MS` | 10 000 ms without a fault before the fault beeps can sound again |
 | `WAFFLE_DEBUG` | 0 (see logging) |
 | `WAFFLE_DEBUG_TIMING` | 0 (see logging) |
-| `WAFFLE_NANO_LOG` | 1 (Nano status messages on USB; see logging) |
+| `WAFFLE_NANO_LOG` | 0 (Nano status messages on USB; see logging) |
 | `WAFFLE_WIFI_LED_ACTIVE_HIGH` | 0 (LOW switches the blue Wi-Fi LED on GPIO8 on, as on the ESP32-C3 SuperMini; environment `esp32c3` only). Set to 1 for an active-high LED |
 | `WAFFLE_RGB_LED_BRIGHTNESS` | 10 (percent; the RGB LED of the SuperMini Plus, environment `esp32c3_plus`) |
 | `WAFFLE_BOARD_SUPERMINI_PLUS` | set by the PlatformIO environment, do not edit |
@@ -529,8 +532,9 @@ The Nano answers every command with `ACK`, pending events and `IO`. It also send
 
 ## Logging and troubleshooting
 
-Both boards log to USB serial at 115200 baud: boot, Wi-Fi, link, relay, user
-actions and errors. The ESP32-C3 uses native USB, so messages printed before the
+The ESP32 logs to USB serial at 115200 baud: boot, Wi-Fi, link, relay, user
+actions and errors. The Nano's status messages are off by default (see
+`WAFFLE_NANO_LOG` below). The ESP32-C3 uses native USB, so messages printed before the
 monitor is opened can be missed.
 
 ```
@@ -546,9 +550,8 @@ In `include/shared_config.h`:
 
 Set both back to 0 and reflash after debugging.
 
-`WAFFLE_NANO_LOG 0` leaves the Nano's status messages out of its firmware. That
-frees about 3 KB of its flash and 280 bytes of RAM, but the Nano then prints
-nothing on USB.
+`WAFFLE_NANO_LOG 1` adds the Nano's status messages on its USB port. It is 0 by
+default, which saves about 3 KB of the Nano's flash and 280 bytes of RAM.
 
 | Symptom | Check |
 |---|---|

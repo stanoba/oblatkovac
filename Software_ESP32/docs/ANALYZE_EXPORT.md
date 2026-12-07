@@ -9,7 +9,7 @@ Use this when you are given `oblatkovac-YYYY-MM-DD_HH-MM.json` (download icon ab
 
 ## What the device is
 
-An electric wafer maker. An ESP32 runs the web UI, statistics and bake logic; an Arduino Nano runs the thermostat (relay with hysteresis around the setpoint), lid contact, buttons and display. A run is started with Start; the plates preheat to the setpoint ("ready"); the user opens the lid, pours batter, closes it; a countdown (bake time) runs; when it ends the lid is opened and the wafer counts as done.
+An electric wafer maker. An ESP32 runs the web UI, statistics and bake logic; an Arduino Nano runs the thermostat (relay with a 0.5 °C hysteresis on the temperature predicted about a minute ahead from its trend; older firmware, or `WAFFLE_PREDICTIVE_CONTROL 0`, uses the measured temperature), lid contact, buttons and display. A run is started with Start; the plates preheat to the setpoint ("ready"); the user opens the lid, pours batter, closes it; a countdown (bake time) runs; when it ends the lid is opened and the wafer counts as done.
 
 ## Source code and context
 
@@ -23,7 +23,7 @@ Repository: <https://github.com/stanoba/oblatkovac> (branch `dev` has the newest
 | `src/ESP32/nano_link.cpp` | events from the Nano (lid, heater, Start/Stop), what is logged and when |
 | `src/ESP32/web_json.cpp` | the export itself (`writeExport`) and the other JSON bodies |
 | `src/ESP32/persist.cpp` | what survives a restart (counters in NVS, history and logs in the `stats` partition) |
-| `src/Arduino/main.cpp` | the Nano: thermistor reading, relay thermostat with hysteresis, lid debounce, display and buzzer |
+| `src/Arduino/main.cpp` | the Nano: thermistor reading, predictive relay thermostat, lid debounce, display and buzzer |
 | `include/shared_config.h` | temperature range, bake time limits, debounce and alarm constants |
 
 ## File structure
@@ -38,7 +38,7 @@ Repository: <https://github.com/stanoba/oblatkovac> (branch `dev` has the newest
 | `events.heater` | heater state changes `{sec, state, baseline}` |
 | `samples` | `{columns:[…], rows:[[…]]}`, one row per 10 s, newest last, at most 1080 rows (3 h) |
 
-Sample columns: `sec, epoch, temp, min, max, sd, n, set, err, heater, lid, run, ready` (`ready` exists from export format version 2; in version 1 files use `heater == 2` as an approximation, which misses the moments the relay is on).
+Sample columns: `sec, epoch, temp, min, max, sd, n, set, err, heater, lid, run, ready` (`ready` exists from export format version 2; in version 1 files use `heater == 2` as an approximation, which misses the moments the relay is on). The same approximation applies in a version 2 file to history recorded by older firmware and restored after the update.
 
 - `sec`: seconds on the device's statistics clock. It continues across restarts. `Unix time = meta.epochAtClock0 + sec` (null when the clock was never synced). `epoch` is that value per row.
 - `temp`: **median** of the 1 s readings in the 10 s window (°C). `min`, `max`: extremes of those readings. `sd`: population standard deviation of them. `n`: how many readings (normally 10).
@@ -47,7 +47,7 @@ Sample columns: `sec, epoch, temp, min, max, sd, n, set, err, heater, lid, run, 
 - `ready`: 1 while a run is on and its preheat is over (setpoint reached), for the whole baking period; 0 in the preheat and when stopped.
 - `lid`: 0 closed, 1 open **or opened at any point in the window**.
 - `run`: 1 while a run is on.
-- `temp = null`: a gap (sensor fault, or the device was off between two snapshots); heater, lid, run are 0 there.
+- `temp = null`: a gap (sensor fault, or the device was off between two snapshots); heater, lid, run, ready are 0 there.
 
 Activity types you will meet: `run_started`, `run_stopped`, `heater_on`, `heater_off`, `temp_reached`, `lid_open`, `lid_closed` (value = seconds the lid was open, whole seconds, so 0 means under 1 s), `timer_done` (the countdown reached the set bake time; value = that time) and `bake_complete` (the wafer counts only when the lid is opened after the timer elapsed; value = seconds from countdown start to opening, including overtime). A `timer_done` without a following `bake_complete` means the run was stopped, the device restarted or the plate lost power before the lid was opened, so no wafer was counted, `target_changed`, `time_changed` (the bake time setting was changed; value = new seconds, not the clock), `stats_reset`, `auto_off`, `overtemp_stop`, `device_restart` (restart requested from the web), `device_boot` (written at every start; value = ESP32 reset reason: 1 power-on, 2 external, 3 software, 4 panic, 5 interrupt watchdog, 6 task watchdog, 7 watchdog, 9 brownout).
 

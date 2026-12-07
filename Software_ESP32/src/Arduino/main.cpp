@@ -122,6 +122,20 @@ static bool pendingStart = false;
 static bool pendingStop = false;
 static bool pendingResetStats = false;  // encoder button held for kResetHoldMs
 
+#if WAFFLE_PREDICTIVE_CONTROL
+// Expected temperature in 0.1 C (see predict_gain in config.h). Called once per sample, also without a run, so the
+// average is up to date when one starts. A sensor fault restarts the average from the next valid reading.
+static int16_t predictTenths() {
+  static int32_t sum = 0;  // slow average in 0.1 C, times 2^predict_shift; 0 = not started
+  if (faultSensor) { sum = 0; return 0; }
+  const int16_t now10 = (int16_t)(temperatureC * 10.0f + 0.5f);
+  if (!sum) sum = (int32_t)now10 << predict_shift;
+  const int16_t trend = now10 - (int16_t)(sum >> predict_shift);
+  sum += trend;
+  return now10 + predict_gain * trend;
+}
+#endif
+
 static bool validFrame(char *line) {
   uint8_t calc = 0, got = 0;
   switch (bridge::checkFrame(line, calc, got)) {
@@ -918,9 +932,18 @@ void loop() {
         alarmArmed[i] = true;
       }
     }
+#if WAFFLE_PREDICTIVE_CONTROL
+    const int16_t predicted = predictTenths();
+    const int16_t band = (int16_t)(hysteresis * 10);
+#endif
     if (!linkUp || faultSensor || !runRequested || temperatureC >= limitMaxC + 10) heaterOn=false;  // the last one: independent of the target
+#if WAFFLE_PREDICTIVE_CONTROL
+    else if (predicted >= targetC * 10 + band || temperatureC >= targetC + predict_max_over) heaterOn=false;
+    else if (predicted <= targetC * 10 - band) heaterOn=true;
+#else
     else if (temperatureC >= targetC + hysteresis) heaterOn=false;
     else if (temperatureC <= targetC - hysteresis) heaterOn=true;
+#endif
     digitalWrite(relay_pin, heaterOn ? HIGH : LOW);
   }
   updateStatusLed(now);

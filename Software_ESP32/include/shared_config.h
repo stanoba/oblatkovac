@@ -35,10 +35,10 @@
 #define WAFFLE_AUTO_OFF_ALARM_MS 60000UL
 #define WAFFLE_DEBUG 0  // Set to 1 to print verbose UART frame diagnostics.
 #define WAFFLE_DEBUG_TIMING 0  // Set to 1 to log lid -> countdown -> display timing.
-// Nano status messages on USB serial ("[Nano] Heater relay ON" and so on). Set to 0 to leave them out:
-// that frees about 3 KB of the Nano's flash and 280 bytes of its RAM, but nothing is printed on its USB port any more.
+// Nano status messages on USB serial ("[Nano] Heater relay ON" and so on). Off (0) by default, which saves about 3 KB of
+// the Nano's flash and 280 bytes of its RAM; nothing is printed on its USB port then. Set to 1 for troubleshooting.
 #ifndef WAFFLE_NANO_LOG
-#define WAFFLE_NANO_LOG 1
+#define WAFFLE_NANO_LOG 0
 #endif
 
 // Hardware logic switches. Defaults keep the original behaviour.
