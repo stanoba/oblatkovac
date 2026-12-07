@@ -9,7 +9,7 @@ Use this when you are given `oblatkovac-YYYY-MM-DD_HH-MM.json` (download icon ab
 
 ## What the device is
 
-An electric wafer maker. An ESP32 runs the web UI, statistics and bake logic; an Arduino Nano runs the thermostat (relay with a 0.5 °C hysteresis on the temperature predicted about a minute ahead from its trend; older firmware, or `WAFFLE_PREDICTIVE_CONTROL 0`, uses the measured temperature), lid contact, buttons and display. A run is started with Start; the plates preheat to the setpoint ("ready"); the user opens the lid, pours batter, closes it; a countdown (bake time) runs; when it ends the lid is opened and the wafer counts as done.
+An electric wafer maker. An ESP32 runs the web UI, statistics and bake logic; an Arduino Nano runs the thermostat (relay with a 0.5 °C hysteresis on the temperature predicted `settings.predictS` seconds ahead from its trend; with 0, and in older firmware without that setting, on the measured temperature), lid contact, buttons and display. A run is started with Start; the plates preheat to the setpoint ("ready"); the user opens the lid, pours batter, closes it; a countdown (bake time) runs; when it ends the lid is opened and the wafer counts as done.
 
 ## Source code and context
 
@@ -31,7 +31,7 @@ Repository: <https://github.com/stanoba/oblatkovac> (branch `dev` has the newest
 | Key | Content |
 |---|---|
 | `meta` | format, firmware, export time, `clockNowS` (statistics clock now, continues across restarts), `realUptimeS` (seconds since the last physical start of the ESP32, i.e. how long the current session has run), `epochAtClock0`, `sampleIntervalS` (10), `limits` (buffer sizes: samples 1080, activities 100, heater events 200; a list that long has lost its oldest entries), `units`, `columns` (one-line description of every sample column), `notes` |
-| `settings` | `target`, `duration` (bake time s), `minTemp`/`maxTemp`, presets, `coilW` (heater W), `autoOffMin`, `safeTemp` |
+| `settings` | `target`, `duration` (bake time s), `minTemp`/`maxTemp`, presets, `coilW` (heater W), `autoOffMin`, `safeTemp`, `predictS` (temperature prediction in s, 0 = off; it is the value at export time) |
 | `stats` | counters since the **last statistics reset**: `completed`, `openingEvents`, `bakeAvgS`, `lidOpenAvgS`, `ratePerHour`, `cycleAvgS/MinS/MaxS`, `heaterOnS`, `readyS`, `energyWh`, `stabilityPct` (share of the time in state "ready" that the temperature was within 5 °C of the setpoint), `per10` (wafers completed in each of the last six 10-minute windows, oldest first) |
 | `deviation` | device-side summary of `err` for `running` and `ready` (run = 1 and ready = 1, the baking period) and `preheat` (run = 1, ready = 0): `count`, `meanErrorC`, `sdErrorC`, `maxOverC`, `maxUnderC` |
 | `events.activities` | log: `{sec, epoch, type, value}` in time order |
@@ -50,6 +50,21 @@ Sample columns: `sec, epoch, temp, min, max, sd, n, set, err, heater, lid, run, 
 - `temp = null`: a gap (sensor fault, or the device was off between two snapshots); heater, lid, run, ready are 0 there.
 
 Activity types you will meet: `run_started`, `run_stopped`, `heater_on`, `heater_off`, `temp_reached`, `lid_open`, `lid_closed` (value = seconds the lid was open, whole seconds, so 0 means under 1 s), `timer_done` (the countdown reached the set bake time; value = that time) and `bake_complete` (the wafer counts only when the lid is opened after the timer elapsed; value = seconds from countdown start to opening, including overtime). A `timer_done` without a following `bake_complete` means the run was stopped, the device restarted or the plate lost power before the lid was opened, so no wafer was counted, `target_changed`, `time_changed` (the bake time setting was changed; value = new seconds, not the clock), `stats_reset`, `auto_off`, `overtemp_stop`, `device_restart` (restart requested from the web), `device_boot` (written at every start; value = ESP32 reset reason: 1 power-on, 2 external, 3 software, 4 panic, 5 interrupt watchdog, 6 task watchdog, 7 watchdog, 9 brownout).
+
+## Choosing the temperature prediction (`predictS`)
+
+The right value depends on how far the sensor lags behind the heater, so measure it on each machine.
+
+1. In Settings set *Temperature prediction* to **0** and save.
+2. Start from a plate well below the set temperature (ideally cold). Keep the lid closed and do not bake.
+3. Leave the run on until the temperature has peaked above the set temperature and clearly falls again (a few minutes after "ready"), then download the export.
+4. From the rows of that run take:
+   - `rate`: how fast `temp` rose in the last minute before it first reached `set`, in °C/s,
+   - `overshoot`: the highest `temp` afterwards minus `set`, in °C.
+5. Start with `predictS` ≈ `overshoot / rate`, at most 120. Example: 10.7 °C / 0.157 °C/s ≈ 68 s, so 64. For a small overshoot (a sensor on the plate) this estimate comes out high: start about 10 s lower, down to 0.
+6. Set the value, bake as usual and export again. Compare the baking rows (`run == 1`, after the set temperature was first reached):
+   - still overshooting after the preheat: raise it,
+   - the average sits clearly below `set` while baking, or "ready" takes too long: lower it.
 
 ## Pitfalls
 

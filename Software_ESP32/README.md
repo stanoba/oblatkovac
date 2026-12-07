@@ -67,10 +67,11 @@ All screenshots show made-up sample data (network `HomeWiFi`, IP `192.168.1.50`,
   and OTA updates.
 - `nano` is the I/O controller. It reads the thermistor, lid sensor, encoder and
   buttons, drives the relay, buzzer and LEDs and renders the OLED. It regulates
-  the temperature itself: it switches on the temperature expected about a minute
-  ahead (from its trend), within ±0.5 °C of the set temperature, and never heats
-  3 °C or more above it. `WAFFLE_PREDICTIVE_CONTROL 0` in `src/Arduino/config.h`
-  returns to plain hysteresis on the measured temperature.
+  the temperature itself: it switches within ±0.5 °C of the set temperature on
+  the temperature predicted from its trend (Settings: *Temperature prediction*,
+  64 s by default, 0 = plain hysteresis on the measured temperature), and never
+  heats 3 °C or more above the set temperature. To choose the value for your
+  sensor placement see [docs/ANALYZE_EXPORT.md](docs/ANALYZE_EXPORT.md).
 
 The Nano switches the heater off immediately:
 
@@ -205,6 +206,7 @@ restarts only if the network, login or password changed.
 |---|---|---|
 | Heater power | 800 W | 50-5000 W |
 | Auto-off without lid movement | 30 min | 0-240 min, 0 = off |
+| Temperature prediction | 64 s | 0-120 s, 0 = off (plain hysteresis) |
 | Minimum temperature | 100 °C (`WAFFLE_MIN_TEMPERATURE_C`) | from 19 °C (`WAFFLE_MIN_TEMPERATURE_FLOOR_C`), below the maximum |
 | Maximum temperature | 200 °C (`WAFFLE_MAX_TEMPERATURE_C`) | above the minimum, up to 200 °C: Settings can only lower it |
 | Preset 1 | 134 °C (`WAFFLE_PRESET1_TEMPERATURE_C`) | between the minimum and maximum |
@@ -414,6 +416,7 @@ installation so the ESP32 can import its EEPROM settings.
 | `WAFFLE_PRESET1_TEMPERATURE_C`, `WAFFLE_PRESET2_TEMPERATURE_C` | 134 °C (the default temperature) and 200 °C, defaults of the two preset buttons |
 | `WAFFLE_MIN_TEMPERATURE_FLOOR_C` | 19 °C, the lowest minimum Settings accept |
 | Bake time default / range | 30 s, 10–90 s |
+| `WAFFLE_DEFAULT_PREDICT_S`, `WAFFLE_MAX_PREDICT_S` | 64 s / 120 s, default and ceiling of the temperature prediction |
 | `WAFFLE_ENCODER_EDIT_TIMEOUT_MS` | 10 000 ms |
 | `WAFFLE_BUZZER_BEEP_MS` | 1 000 ms, the long beep (end of the bake, lost link) |
 | `WAFFLE_BUZZER_SHORT_MS`, `WAFFLE_BUZZER_GAP_MS` | 150 ms / 150 ms, short beeps and the pause between them |
@@ -427,6 +430,7 @@ installation so the ESP32 can import its EEPROM settings.
 
 - ESP32 NVS stores Wi-Fi credentials, set temperature and time, language, network
   and time settings, the login switch and the password, heater power, auto-off time,
+  temperature prediction,
   the temperature range, the two presets, the lid sensor switch and the admin user name.
 - A build checks that the temperature values in `shared_config.h` fit together
   (floor ≤ minimum < maximum ≤ 240 °C, default temperature inside the range,
@@ -491,7 +495,7 @@ ESP32 → Nano:
 ```
 CMD,seq,HELLO
 CMD,seq,SET,target,duration,minTemp,maxTemp
-CMD,seq,STATE,target,duration,run,count,remaining,overtime,mode,ip,minTemp,maxTemp,autoOff
+CMD,seq,STATE,target,duration,run,count,remaining,overtime,mode,ip,minTemp,maxTemp,autoOff,predictS
 ```
 
 - `mode`: 0 idle, 1 countdown, 2 overtime.
@@ -505,6 +509,9 @@ CMD,seq,STATE,target,duration,run,count,remaining,overtime,mode,ip,minTemp,maxTe
 - `autoOff`: 1 while the ESP32 signals an auto-off shutdown (60 s), else 0; the
   Nano beeps on the change to 1. Optional: a Nano without it ignores it, an ESP32
   without it never triggers the beep.
+- `predictS`: the thermostat's temperature prediction from Settings, 0–120 s.
+  Optional: without it the Nano uses `WAFFLE_DEFAULT_PREDICT_S`. It is not stored
+  on the Nano, which cannot heat without `STATE` messages anyway.
 
 `STATE` is sent every 500 ms, and earlier (at least 200 ms after the previous
 message) when the lid moves or the countdown value changes. After boot or a lost

@@ -81,6 +81,7 @@ void writeStatus(ChunkedOut &o, bool live) {
   if (!live) o.raw(",\"coilW\":").i32(coilW).raw(",\"adminUser\":").str(adminUser);
   o.raw(",\"lastSync\":").u32(lastSyncEpoch).raw(",\"safeTemp\":").i32(safeTempC());
   if (!live) o.raw(",\"autoOffMin\":").i32(autoOffMin).raw(",\"lidInverted\":").boolean(lidSensorInverted);
+  if (!live) o.raw(",\"predictS\":").i32(predictS);
   o.raw(",\"heaterOnS\":").u32((uint32_t)(heaterOnMs / 1000)).raw(",\"energyWh\":").f1(energyWh());
   o.raw(",\"cycleAvg\":");
   if (cycleN) o.f1((float)cycleSum / cycleN); else o.raw("null");
@@ -236,7 +237,7 @@ void writeExport(ChunkedOut &o) {
   o.raw(",\n    \"minTemp\": ").i32(minTempC).raw(",\n    \"maxTemp\": ").i32(maxTempC);
   o.raw(",\n    \"preset1\": ").i32(preset1C).raw(",\n    \"preset2\": ").i32(preset2C).raw(",\n    \"coilW\": ").i32(coilW);
   o.raw(",\n    \"autoOffMin\": ").i32(autoOffMin).raw(",\n    \"lidInverted\": ").boolean(lidSensorInverted);
-  o.raw(",\n    \"safeTemp\": ").i32(safeTempC());
+  o.raw(",\n    \"safeTemp\": ").i32(safeTempC()).raw(",\n    \"predictS\": ").i32(predictS);
 
   o.raw("\n  },\n  \"stats\": {\n    \"completed\": ").u32(completed).raw(",\n    \"openingEvents\": ").u32(openingEvents);
   o.raw(",\n    \"bakeAvgS\": ").f1OrNull(avgBake()).raw(",\n    \"lidOpenAvgS\": ").f1OrNull(avgOpen());

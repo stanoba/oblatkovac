@@ -323,6 +323,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
         <label class="field"><span data-i18n="preset1Setting">Predvoľba 1 (°C)</span><input id="preset1" class="input" type="number" step="1"></label>
         <label class="field"><span data-i18n="preset2Setting">Predvoľba 2 (°C)</span><input id="preset2" class="input" type="number" step="1"><small class="hint" data-i18n="preset2Hint"></small></label>
       </div>
+      <label class="field"><span data-i18n="predictSetting">Predikcia teploty (s)</span><input id="predictS" class="input" type="number" min="0" max="120" step="1"><small class="hint" data-i18n="predictHint"></small></label>
       <label class="toggle"><span><span data-i18n="lidInverted">Obrátený snímač veka</span><small class="hint" data-i18n="lidInvertedHint"></small></span><input id="lidInverted" type="checkbox"></label>
     </div><div id="safetyNote" class="hint"></div></section>
 
@@ -586,7 +587,7 @@ $('staticIpEnabled').onchange=toggleStatic;
 function populate(d){if(loaded)return;loaded=true;
  const s=d.staticIpEnabled;$('hostname').value=d.hostname||'';$('staticIpEnabled').checked=!!s;toggleStatic();$('staticIp').value=d.staticIp||d.ip||'';$('subnet').value=(s?d.subnet:d.currentSubnet||d.subnet)||'';$('gateway').value=(s?d.gateway:d.currentGateway||d.gateway)||'';$('dns').value=(s?d.dns:d.currentDns||d.dns)||'';
  $('ntpEnabled').checked=!!d.ntpEnabled;$('ntpServer').value=d.ntpServer||'pool.ntp.org';$('timezone').value=d.timezone||'Europe/Bratislava';$('timeFormat').value=d.timeFormat||'24';$('authEnabled').checked=!!d.auth;
- $('coilW').value=d.coilW;$('adminUser').value=d.adminUser||'admin';$('autoOffMin').value=d.autoOffMin;
+ $('coilW').value=d.coilW;$('adminUser').value=d.adminUser||'admin';$('autoOffMin').value=d.autoOffMin;$('predictS').value=d.predictS;
  for(const k of['minTemp','maxTemp','preset1','preset2']){$(k).value=d[k];$(k).min=d.minTempFloor;$(k).max=d.maxTempLimit}$('lidInverted').checked=!!d.lidInverted}
 function renderSettingsInfo(){const d=st;if(!d)return;
  $('safetyNote').textContent=fill('safetyNote',d.safeTemp);
@@ -598,7 +599,7 @@ function renderSettingsInfo(){const d=st;if(!d)return;
 function waitForRestart(id){let n=0;const poll=async()=>{try{if((await fetch('/api/version',{cache:'no-store'})).ok){location.reload();return}}catch(e){}if(++n<40)setTimeout(poll,1500);else msg(id,tr('reconnectManually'),true)};setTimeout(poll,4000)}
 $('saveAll').onclick=async()=>{if(!loaded){msg('saveMsg',tr('connectionError'),true);return}
  const body={staticIpEnabled:$('staticIpEnabled').checked?'1':'0',ntpEnabled:$('ntpEnabled').checked?'1':'0',authEnabled:$('authEnabled').checked?'1':'0',lidInverted:$('lidInverted').checked?'1':'0',password:$('password').value};
- for(const k of['hostname','staticIp','subnet','gateway','dns','ntpServer','timezone','timeFormat','adminUser','coilW','autoOffMin','minTemp','maxTemp','preset1','preset2'])body[k]=$(k).value.trim();
+ for(const k of['hostname','staticIp','subnet','gateway','dns','ntpServer','timezone','timeFormat','adminUser','coilW','autoOffMin','predictS','minTemp','maxTemp','preset1','preset2'])body[k]=$(k).value.trim();
  body.timezone=$('timezone').value;
  const ipv4=v=>/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(v),inRange=(v,a,b)=>/^\d+$/.test(v)&&+v>=a&&+v<=b;
  let bad='';
@@ -607,7 +608,7 @@ $('saveAll').onclick=async()=>{if(!loaded){msg('saveMsg',tr('connectionError'),t
  else if(!body.ntpServer)bad='invalid_time_settings';
  else if(body.password&&new TextEncoder().encode(body.password).length<8)bad='password_too_short';
  else if(!/^[A-Za-z0-9._-]{3,32}$/.test(body.adminUser))bad='invalid_username';
- else if(!inRange(body.coilW,50,5000)||!inRange(body.autoOffMin,0,240))bad='invalid_heater_settings';
+ else if(!inRange(body.coilW,50,5000)||!inRange(body.autoOffMin,0,240)||!inRange(body.predictS,0,120))bad='invalid_heater_settings';
  else if(!inRange(body.minTemp,st.minTempFloor,st.maxTempLimit)||!inRange(body.maxTemp,st.minTempFloor,st.maxTempLimit)||+body.minTemp>=+body.maxTemp)bad='invalid_temperature_range';
  else if(!inRange(body.preset1,+body.minTemp,+body.maxTemp)||!inRange(body.preset2,+body.minTemp,+body.maxTemp))bad='invalid_preset';
  if(bad){msg('saveMsg',tr('err_'+bad),true);return}

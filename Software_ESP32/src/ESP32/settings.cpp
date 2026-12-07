@@ -4,6 +4,7 @@ Preferences prefs;
 
 int targetC = WAFFLE_DEFAULT_TEMPERATURE_C, durationS = WAFFLE_DEFAULT_BAKE_TIME_S;
 int coilW = 800, autoOffMin = 30;
+int predictS = WAFFLE_DEFAULT_PREDICT_S;
 int minTempC = WAFFLE_MIN_TEMPERATURE_C, maxTempC = WAFFLE_MAX_TEMPERATURE_C;
 int preset1C = WAFFLE_PRESET1_TEMPERATURE_C, preset2C = WAFFLE_PRESET2_TEMPERATURE_C;
 bool lidSensorInverted = false;
@@ -125,6 +126,7 @@ void loadSettings() {
   adminUser = prefString("uiUser", "admin");
   if (!validUsername(adminUser)) adminUser = "admin";
   autoOffMin = constrain(prefs.getInt("autoOffMin", 30), 0, 240);
+  predictS = constrain(prefs.getInt("predictS", WAFFLE_DEFAULT_PREDICT_S), 0, WAFFLE_MAX_PREDICT_S);
   uiPassword = prefString("uiPass", "");
   updatePasswordSet = uiPassword.length() > 0;
   // Migration from the separate "uiAuth"/"otaAuth" switches: either one turns the common switch on.

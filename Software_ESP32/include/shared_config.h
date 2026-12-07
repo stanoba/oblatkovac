@@ -18,6 +18,13 @@
 #define WAFFLE_MIN_BAKE_TIME_S 10       //10
 #define WAFFLE_MAX_BAKE_TIME_S 90       //90
 
+// Thermostat prediction in seconds (Settings page, "Temperature prediction"). The Nano switches the heater on the
+// temperature expected this far ahead, from its trend, to make up for a sensor that lags behind the heater.
+// 0 = off: plain hysteresis on the measured temperature. About 64 s suits a thermistor on the frame; one directly on
+// the plate needs little or none (0-15 s). How to choose it from an export: docs/ANALYZE_EXPORT.md.
+#define WAFFLE_DEFAULT_PREDICT_S 64
+#define WAFFLE_MAX_PREDICT_S 120
+
 // The lid contact must read the same for this long before a change counts (a flickering contact is one opening).
 #ifndef WAFFLE_LID_DEBOUNCE_MS
 #define WAFFLE_LID_DEBOUNCE_MS 300UL
@@ -62,6 +69,8 @@ static_assert(WAFFLE_MIN_TEMPERATURE_FLOOR_C <= WAFFLE_MIN_TEMPERATURE_C && WAFF
               "temperature range: floor <= minimum < maximum");
 static_assert(WAFFLE_DEFAULT_TEMPERATURE_C >= WAFFLE_MIN_TEMPERATURE_C && WAFFLE_DEFAULT_TEMPERATURE_C <= WAFFLE_MAX_TEMPERATURE_C,
               "default temperature outside the default range");
+static_assert(WAFFLE_DEFAULT_PREDICT_S >= 0 && WAFFLE_DEFAULT_PREDICT_S <= WAFFLE_MAX_PREDICT_S && WAFFLE_MAX_PREDICT_S <= 255,
+              "prediction: 0 <= default <= maximum <= 255 s");
 static_assert(WAFFLE_MAX_TEMPERATURE_C <= 240, "the maximum must stay well below the Nano's 250 C sensor limit");
 static_assert(WAFFLE_PRESET1_TEMPERATURE_C >= WAFFLE_MIN_TEMPERATURE_FLOOR_C && WAFFLE_PRESET1_TEMPERATURE_C <= WAFFLE_MAX_TEMPERATURE_C &&
               WAFFLE_PRESET2_TEMPERATURE_C >= WAFFLE_MIN_TEMPERATURE_FLOOR_C && WAFFLE_PRESET2_TEMPERATURE_C <= WAFFLE_MAX_TEMPERATURE_C,

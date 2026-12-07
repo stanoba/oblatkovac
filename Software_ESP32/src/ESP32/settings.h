@@ -9,6 +9,7 @@ extern Preferences prefs;
 
 extern int targetC, durationS;  // bake settings, also shown and edited on the Nano
 extern int coilW, autoOffMin;   // heater power for the energy estimate; auto-off without lid movement (0 = off)
+extern int predictS;            // thermostat prediction in seconds (0 = off), sent to the Nano with every STATE
 // Range of the set temperature (Settings page). The minimum can go down to WAFFLE_MIN_TEMPERATURE_FLOOR_C, the maximum
 // up to WAFFLE_MAX_TEMPERATURE_C; the Nano receives the range with every STATE and SET.
 extern int minTempC, maxTempC;

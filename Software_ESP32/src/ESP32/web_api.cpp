@@ -304,7 +304,8 @@ static void handleSaveSettings() {
     return;
   }
   const int nextAutoOff = server.hasArg("autoOffMin") ? server.arg("autoOffMin").toInt() : autoOffMin;
-  if (nextCoil < 50 || nextCoil > 5000 || nextAutoOff < 0 || nextAutoOff > 240) {
+  const int nextPredict = server.hasArg("predictS") ? server.arg("predictS").toInt() : predictS;
+  if (nextCoil < 50 || nextCoil > 5000 || nextAutoOff < 0 || nextAutoOff > 240 || nextPredict < 0 || nextPredict > WAFFLE_MAX_PREDICT_S) {
     sendSettingsError("invalid_heater_settings");
     return;
   }
@@ -336,6 +337,10 @@ static void handleSaveSettings() {
     autoOffMin = nextAutoOff;
     prefs.putInt("autoOffMin", autoOffMin);
     lastLidActivityMs = millis();
+  }
+  if (nextPredict != predictS) {
+    predictS = nextPredict;
+    prefs.putInt("predictS", predictS);  // reaches the Nano with the next STATE
   }
   if (nextMinTemp != minTempC || nextMaxTemp != maxTempC) {
     minTempC = nextMinTemp;

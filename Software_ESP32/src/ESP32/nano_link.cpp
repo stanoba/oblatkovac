@@ -263,7 +263,7 @@ static void nanoIpField(char *out, size_t size) {
 }
 
 // STATE and SET end with the range of the set temperature (Settings), which the Nano uses for its own checks
-// and for the encoder.
+// and for the encoder. STATE also carries the auto-off alarm flag and the thermostat's prediction in seconds.
 static void sendNanoState() {
   char ipText[12];
   nanoIpField(ipText, sizeof(ipText));
@@ -271,9 +271,9 @@ static void sendNanoState() {
   const int sT = constrain(targetC, minTempC, maxTempC);
   const int sD = constrain(durationS, WAFFLE_MIN_BAKE_TIME_S, WAFFLE_MAX_BAKE_TIME_S);
   char out[kMaxLineLength];
-  snprintf(out, sizeof(out), "CMD,%lu,STATE,%d,%d,%u,%lu,%lu,%lu,%u,%s,%d,%d,%d", (unsigned long)++seq, sT, sD, runEnabled ? 1 : 0,
+  snprintf(out, sizeof(out), "CMD,%lu,STATE,%d,%d,%u,%lu,%lu,%lu,%u,%s,%d,%d,%d,%d", (unsigned long)++seq, sT, sD, runEnabled ? 1 : 0,
            (unsigned long)completed, (unsigned long)rem, (unsigned long)overtimeS, (unsigned)bakeState, ipText, minTempC, maxTempC,
-           autoOffAlarmActive() ? 1 : 0);
+           autoOffAlarmActive() ? 1 : 0, predictS);
   sendFrame(out);
 }
 
