@@ -3,7 +3,7 @@
 Wafer maker controller made of two boards: an ESP32-C3 with a web interface and an
 Arduino Nano that handles the inputs, the relay and the OLED. The original
 Nano-only firmware in [`Software/`](../Software/) is unchanged and independent of
-this project. Current firmware version: **0.4.0** (`include/firmware_version.h`).
+this project. Current firmware version: **0.4.1** (`include/firmware_version.h`).
 
 - [Screenshots](#screenshots)
 - [Responsibilities and safety behavior](#responsibilities-and-safety-behavior)
