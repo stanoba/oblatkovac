@@ -71,6 +71,8 @@ button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .timerrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .big{font:700 56px/1 var(--num);letter-spacing:-.02em;color:var(--navy);white-space:nowrap}
 .big .unit{font-size:.5em}
+.big,.eta .n{font-variant-numeric:tabular-nums}
+.eta .n{display:inline-block;min-width:2ch;text-align:right}
 .meta{text-align:right;font-size:14px;font-weight:600;color:var(--muted)}
 .progress{height:12px;background:var(--input);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
 .progress i{display:block;height:100%;width:0;border-radius:999px;background:var(--accent);transition:width .3s}
@@ -104,10 +106,10 @@ button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);font-weight:600}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:12px;height:3px;border-radius:2px}
-.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:12px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,3fr);gap:12px}
 .stats .kpi{background:var(--subtle);box-shadow:none}
-.bars{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:6px}
-.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;color:var(--muted);height:100%}
+.bars{display:flex;align-items:flex-end;gap:8px;height:72px;margin-top:6px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font:700 16px/1.2 var(--num);color:var(--text);height:100%}
 .bars i{display:block;width:100%;background:var(--primary);border-radius:4px 4px 0 0;min-height:2px}
 .bottom{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
 .bottom .card{margin:0}
@@ -259,6 +261,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
     <div class="stats">
       <div class="kpi"><div class="label" data-i18n="cycleTime">Čas cyklu</div><b id="sCycle">—</b><small id="sCycleSub"></small></div>
       <div class="kpi"><div class="label" data-i18n="stability">Stabilita teploty</div><b id="sStable">—</b><small data-i18n="stabilityHint">času v pásme ±5 °C</small></div>
+      <div class="kpi"><div class="label" data-i18n="bakeTotal">Čas pečenia</div><b id="sBakeTotal">—</b><small data-i18n="bakeTotalHint">od resetu štatistík</small></div>
       <div class="kpi wide"><div class="label" data-i18n="per10">Oblátky po 10 minútach</div><div id="sBars" class="bars"></div><small data-i18n="lastHour">posledná hodina, vpravo teraz</small></div>
     </div>
   </section>
@@ -388,6 +391,8 @@ const num=v=>v!=null&&Number.isFinite(Number(v));
 const dec=(v,d=1)=>Number(v).toLocaleString(lang==='sk'?'sk-SK':'en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
 const secs=v=>num(v)?Math.max(0,Math.round(v))+' s':'—';
 /* card value: big number, small unit */
+/* time to the target while preheating: rate over the last ~60 s, x1.2 because the heating slows down near the target (the prediction) */
+function etaMin(d){if(!num(d.temp)||!num(d.target))return null;const rem=d.target-d.temp;if(rem<=0)return 0;const now=d.uptime,w=samples.filter(s=>s[0]>=now-60&&s[1]!=null);if(w.length<2)return null;const a=w[0],b=w[w.length-1],dt=b[0]-a[0];if(dt<10)return null;const r=(b[1]-a[1])/dt;if(r<0.01)return null;return Math.max(1,Math.ceil(rem/r*1.2/60))}
 const big=(v,unit)=>v+'<i class="unit">'+esc(unit)+'</i>';
 const bigSecs=v=>num(v)?big(Math.max(0,Math.round(v)),'s'):'—';
 function dur(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),p=n=>String(n).padStart(2,'0');return(h?p(h)+'h ':'')+p(m)+'m '+p(s%60)+'s'}
@@ -489,17 +494,17 @@ function render(){
  $('heaterText').textContent=off?'N/A':tr(d.heater?'heaterOn':hold?'heaterHold':'heaterOff');
  const lp=$('lidPill');lp.className='pill'+(off?'':d.lidClosed?' ok':' amber');
  lp.innerHTML='<span class="dot"></span>'+esc(off?'N/A':d.lidClosed?tr('lidClosedShort'):tr('lidOpenNow')+(d.lidOpenS?' ('+d.lidOpenS+' s)':''));
- let timer='N/A',of='',sub='',pct=0;
+ let timer='N/A',of='',sub='',pct=0,etaHtml='';
  if(!off){
   of=fill('ofSeconds',d.duration);
   if(state==='baking'){timer=big(+d.remaining,'s');pct=Math.round(100*d.remaining/d.duration);of+=' ('+pct+' %)';sub=tr('remainingToEnd')}
   else if(state==='done'){timer=big('+'+(+d.overtime),'s');pct=100;sub=tr('wafersDone')}
   else if(state==='ready'){timer=big(+d.duration,'s');pct=100;sub=tr(d.lidClosed?'readyClosed':'readyPour')}
-  else if(state==='heating'){pct=num(d.temp)?Math.min(100,Math.round(100*d.temp/d.target)):0;timer=big(pct,'%');sub=fill('heatingTo',d.target)}
+  else if(state==='heating'){pct=num(d.temp)?Math.min(100,Math.round(100*d.temp/d.target)):0;timer=big(pct,'%');sub=fill('heatingTo',d.target);const e=etaMin(d);etaHtml='<span class="eta">'+esc(tr('etaTo'))+'<span class="n">'+(e==null?'—':e>99?'&gt;99':e)+'</span>'+esc(tr('etaMin'))+'</span>'}
   else{timer=big(+d.duration,'s');sub=tr(state==='alarm'?(d.fault?'sensorFaultErr':'hero_overtemp'):'idleHint')}
  }else sub=tr(lost?'offlineDevice':'offlineNano');
  /* the value as on the cards: number with a small grey unit (numbers only, so innerHTML is safe) */
- $('timer').innerHTML=timer;$('timer').classList.toggle('na',off);$('timerOf').textContent=of;$('timerSub').textContent=sub;$('progress').style.width=pct+'%';$('progress').style.setProperty('--track-w',$('progress').parentNode.clientWidth+'px');
+ $('timer').innerHTML=timer;$('timer').classList.toggle('na',off);if(etaHtml)$('timerOf').innerHTML=etaHtml;else $('timerOf').textContent=of;$('timerSub').textContent=sub;$('progress').style.width=pct+'%';$('progress').style.setProperty('--track-w',$('progress').parentNode.clientWidth+'px');
  const none=lost||!d;
  setNA('kCount',none,none?'':big(d.count,tr('pcs')));
  setNA('kRate',none,none||!num(d.rate)?'—':big(Math.round(d.rate),'/h'));
@@ -514,6 +519,7 @@ function deviation(list){let reached=false,target=null,over=0,under=0,sum=0,n=0;
 function renderStats(){const d=lost?null:st;
  setNA('sCycle',!d,d?bigSecs(d.cycleAvg):'');
  $('sCycleSub').textContent=d&&num(d.cycleMin)?'min '+d.cycleMin+' s · max '+d.cycleMax+' s':tr('cycleHint');
+ setNA('sBakeTotal',!d,d&&num(d.readyS)?(d.readyS>=3600?big(Math.floor(d.readyS/3600),'h')+' '+big(Math.floor(d.readyS%3600/60),'min'):d.readyS>=60?big(Math.floor(d.readyS/60),'min'):big(d.readyS,'s')):'—');
  setNA('sStable',!d,d&&num(d.stability)?big(Math.round(d.stability),'%'):'—');
  const p=d&&d.per10||[0,0,0,0,0,0],max=Math.max(1,...p);
  $('sBars').innerHTML=p.map(v=>'<div><span>'+(d?v:'—')+'</span><i style="height:'+Math.round(v*44/max)+'px"></i></div>').join('')}
@@ -566,6 +572,8 @@ function draw(){const svg=$('chart'),W=$('chartWrap').clientWidth,H=265;if(!W)re
  o+='<path d="'+lid+'L'+R+' '+prev+'" fill="none" stroke="#d97706" stroke-width="2"/><text x="'+(R+5)+'" y="210">O</text><text x="'+(R+5)+'" y="234">'+(lang==='sk'?'Z':'C')+'</text>';
  if(heat.length){let state=heat[0][2]||heat[0][1]!==1?heat[0][1]:0,from=start;const seg=(a,b,s)=>{if(b>a)o+='<line x1="'+x(a)+'" x2="'+x(b)+'" y1="250" y2="250" stroke="'+stateColor(s)+'" stroke-width="5"/>'};
   for(const e of heat){if(e[0]<start){state=e[1];continue}if(e[0]>end)break;seg(from,e[0],state);from=e[0];state=e[1]}seg(from,end,state)}
+ /* statistics reset: orange vertical line from each stats_reset entry of the activity log */
+ for(const a of log)if(a.type==='stats_reset'&&a.sec>=start&&a.sec<=end){const xx=x(a.sec);o+='<line x1="'+xx+'" x2="'+xx+'" y1="'+T+'" y2="253" stroke="#ea580c" stroke-width="2"/>'}
  o+='<line id="cross" y1="'+T+'" y2="253" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>';
  svg.innerHTML=o;geo={L,R,W,start,pts}}
 function chartMeta(){const label={900:'15 min',1800:'30 min',3600:'1 h',10800:'3 h'}[range];$('chartMeta').textContent=samples.length+' '+tr('samples')+' · '+label+' · '+tr('updated')+' '+new Date().toLocaleTimeString()}

@@ -89,6 +89,7 @@ void writeStatus(ChunkedOut &o, bool live) {
   if (cycleN) o.u32(cycleMin); else o.raw("null");
   o.raw(",\"cycleMax\":");
   if (cycleN) o.u32(cycleMax); else o.raw("null");
+  o.raw(",\"readyS\":").u32((uint32_t)(readyMs / 1000));
   o.raw(",\"stability\":");
   if (readyMs) o.f1((float)((double)stableMs * 100.0 / readyMs)); else o.raw("null");
   uint16_t counts[6];
