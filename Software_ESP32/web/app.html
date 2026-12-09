@@ -6,8 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">
 <title>Oblátkovač</title>
 <style>
-:root{color-scheme:light;--navy:#171c61;--page:#f1f5f9;--surface:#fff;--subtle:#f8fafc;--input:#f1f5f9;--track:#e2e8f0;--line:#e2e8f0;--line2:#cbd5e1;--text:#0f172a;--muted:#64748b;--faint:#94a3b8;--primary:#0e7490;--primary-soft:#ecfeff;--on-primary:#fff;--ready:#059669;--ready-soft:#ecfdf5;--bake:#d97706;--bake-soft:#fffbeb;--danger:#dc2626;--danger-soft:#fef2f2;--blue:#2563eb;--blue-soft:#eff6ff;--shadow:0 1px 2px #0f172a0d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-[data-theme=dark]{color-scheme:dark;--navy:#f8fafc;--page:#0b1120;--surface:#111827;--subtle:#1e293b;--input:#1e293b;--track:#1e293b;--line:#263244;--line2:#334155;--text:#f8fafc;--muted:#94a3b8;--faint:#64748b;--primary:#22d3ee;--primary-soft:#22d3ee1f;--on-primary:#0b1120;--ready:#10b981;--ready-soft:#10b98124;--bake:#f59e0b;--bake-soft:#f59e0b24;--danger:#ef4444;--danger-soft:#ef444426;--blue:#60a5fa;--blue-soft:#60a5fa24;--shadow:0 1px 3px #00000059}
+:root{color-scheme:light;--navy:#171c61;--page:#f1f5f9;--surface:#fff;--subtle:#f8fafc;--input:#f1f5f9;--track:#e2e8f0;--line:#e2e8f0;--line2:#cbd5e1;--text:#0f172a;--muted:#64748b;--faint:#94a3b8;--primary:#0e7490;--primary-soft:#ecfeff;--on-primary:#fff;--ready:#059669;--ready-soft:#ecfdf5;--bake:#d97706;--bake-soft:#fffbeb;--danger:#dc2626;--danger-soft:#fef2f2;--blue:#2563eb;--blue-soft:#eff6ff;--hot:#c2410c;--shadow:0 1px 2px #0f172a0d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--num:Consolas,'Cascadia Mono',ui-monospace,Menlo,'Courier New',monospace}
+[data-theme=dark]{color-scheme:dark;--navy:#f8fafc;--page:#0b1120;--surface:#111827;--subtle:#1e293b;--input:#1e293b;--track:#1e293b;--line:#263244;--line2:#334155;--text:#f8fafc;--muted:#94a3b8;--faint:#64748b;--primary:#22d3ee;--primary-soft:#22d3ee1f;--on-primary:#0b1120;--ready:#10b981;--ready-soft:#10b98124;--bake:#f59e0b;--bake-soft:#f59e0b24;--danger:#ef4444;--danger-soft:#ef444426;--blue:#60a5fa;--blue-soft:#60a5fa24;--hot:#f97316;--shadow:0 1px 3px #00000059}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;background:var(--page);color:var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
@@ -30,6 +30,8 @@ svg.i{width:15px;height:15px;flex-shrink:0;fill:none;stroke:currentColor;stroke-
 .chip{border:1px solid var(--line);background:var(--subtle);border-radius:999px;padding:5px 10px;min-width:34px;height:30px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .chip:hover{border-color:var(--line2)}
 .chip.logout{color:var(--danger)}
+.chip.arm{color:var(--danger);border-color:var(--danger)}
+.chip .arm-t:not(:empty){margin-left:6px}
 .banner{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;border:1px solid var(--danger);border-radius:12px;background:var(--danger-soft);color:var(--danger);font-weight:700;font-size:13px;margin-bottom:14px}
 .stepper{display:flex;align-items:center;justify-content:space-between;background:var(--input);border:1px solid var(--line);border-radius:12px;padding:3px}
 .stepper button{width:36px;height:36px;border:1px solid var(--line);background:var(--surface);border-radius:9px;font-size:18px;font-weight:700;cursor:pointer;touch-action:manipulation;user-select:none}
@@ -44,6 +46,8 @@ svg.i.b{width:17px;height:17px}
 .btn.stop{background:var(--danger);border-color:var(--danger);color:#fff}
 .btn.start{background:var(--ready);border-color:var(--ready);color:#fff}
 .btn.warn{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
+.btn.preset{background:var(--track);border-color:var(--faint);color:var(--text)}[data-theme=dark] .btn.preset{border-color:var(--line2)}
+.btn.preset svg{color:var(--bake)}.btn.preset.hot svg{color:var(--hot)}
 .btn.strong{box-shadow:0 3px 10px #0e749059}
 button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .btn.primary:disabled{opacity:1;background:var(--track);border-color:var(--line2);color:var(--muted)}
@@ -65,7 +69,10 @@ button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .timerzone{padding:0 20px;border-left:1px solid var(--line);border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;gap:10px;align-self:stretch}
 .label{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .timerrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.big{font-size:46px;font-weight:800;line-height:1;white-space:nowrap}
+.big{font:700 56px/1 var(--num);letter-spacing:-.02em;color:var(--navy);white-space:nowrap}
+.big .unit{font-size:.5em}
+.big,.eta .n{font-variant-numeric:tabular-nums}
+.eta .n{display:inline-block;min-width:2ch;text-align:right}
 .meta{text-align:right;font-size:14px;font-weight:600;color:var(--muted)}
 .progress{height:12px;background:var(--input);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
 .progress i{display:block;height:100%;width:0;border-radius:999px;background:var(--accent);transition:width .3s}
@@ -77,7 +84,7 @@ button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .btnrow .btn{flex:1}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 14px;box-shadow:var(--shadow);min-width:0}
-.kpi b{display:block;font:700 34px/1.2 Consolas,'Cascadia Mono',ui-monospace,Menlo,'Courier New',monospace;letter-spacing:-.02em;color:var(--navy);margin-top:4px;white-space:nowrap}
+.kpi b{display:block;font:700 34px/1.2 var(--num);letter-spacing:-.02em;color:var(--navy);margin-top:4px;white-space:nowrap}
 .unit{font-style:normal;font-size:17px;font-weight:600;color:var(--muted);margin-left:5px;letter-spacing:0}
 .kpi small{display:block;font-size:11px;color:var(--faint);margin-top:2px}
 .kpi b.dev{font-size:21px;line-height:41px;white-space:normal;letter-spacing:-.04em}
@@ -99,10 +106,10 @@ button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);font-weight:600}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:12px;height:3px;border-radius:2px}
-.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:12px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,3fr);gap:12px}
 .stats .kpi{background:var(--subtle);box-shadow:none}
-.bars{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:6px}
-.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;color:var(--muted);height:100%}
+.bars{display:flex;align-items:flex-end;gap:8px;height:72px;margin-top:6px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font:700 16px/1.2 var(--num);color:var(--text);height:100%}
 .bars i{display:block;width:100%;background:var(--primary);border-radius:4px 4px 0 0;min-height:2px}
 .bottom{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
 .bottom .card{margin:0}
@@ -161,24 +168,23 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
 @media(max-width:900px){.stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stats .wide{grid-column:1/-1}.bottom{grid-template-columns:minmax(0,1fr)}.logbox{flex:none;min-height:0}.log{position:static;max-height:330px}}
 @media(max-width:860px){.grid2,.wifigrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.topbar{grid-template-columns:auto 1fr}.right{grid-column:2;grid-row:1}.tabs{grid-column:1/-1;grid-row:2;justify-content:space-between;gap:2px}.tab{flex:1;padding:6px;font-size:12px;gap:5px}}
-@media(max-width:640px){.shell{padding:10px 10px 24px}.topbar{padding:10px 12px}.hero{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}.timerzone{padding:14px 0;border-left:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.controls{padding-top:0;border-top:0}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.big{font-size:40px}.card{padding:14px}.diag{grid-template-columns:minmax(0,1fr)}.log div{flex-wrap:wrap}.log b{order:3;flex-basis:100%}}
+@media(max-width:640px){.shell{padding:10px 10px 24px}.topbar{padding:10px 12px}.hero{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}.timerzone{padding:14px 0;border-left:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.controls{padding-top:0;border-top:0}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.big{font-size:48px}.card{padding:14px}.diag{grid-template-columns:minmax(0,1fr)}.log div{flex-wrap:wrap}.log b{order:3;flex-basis:100%}}
 @media(max-width:430px){.brand{font-size:16px;gap:6px;letter-spacing:.5px}.logo{width:34px;height:34px}.right{gap:5px}.conn .st{display:none}.conn{padding:5px 9px}.tab svg{display:none}}
 @media(max-width:349px){.brand span{display:none}}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#77b243"/><stop offset="1" stop-color="#00b3ba"/></linearGradient></defs><symbol id="logoMark" viewBox="0 -3 48 48"><g fill="none" stroke="url(#lg)" stroke-linecap="round"><circle cx="20" cy="24" r="17" stroke-width="3"/><path stroke-width="1.8" d="M11.5 15.5l17 17M15.9 11.9l16.2 16.2M7.9 19.9l16.2 16.2M28.5 15.5l-17 17M24.1 11.9L7.9 28.1M32.1 19.9L15.9 36.1"/><path stroke-width="2.8" d="M27 3.2A22 22 0 0 1 40.8 17M31.5-1A28 28 0 0 1 45 12.5"/></g></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#77b243"/><stop offset="1" stop-color="#00b3ba"/></linearGradient></defs><symbol id="logoMark" viewBox="0 -3 48 48"><g fill="none" stroke="url(#lg)" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="24" r="17" stroke-width="3"/><circle cx="20" cy="24" r="13.9" stroke-width="1.1"/><path stroke-width="1.5" d="M20 14.4A2.48 2.48 0 0 1 24.8 15.69A2.48 2.48 0 0 1 28.31 19.2A2.48 2.48 0 0 1 29.6 24A2.48 2.48 0 0 1 28.31 28.8A2.48 2.48 0 0 1 24.8 32.31A2.48 2.48 0 0 1 20 33.6A2.48 2.48 0 0 1 15.2 32.31A2.48 2.48 0 0 1 11.69 28.8A2.48 2.48 0 0 1 10.4 24A2.48 2.48 0 0 1 11.69 19.2A2.48 2.48 0 0 1 15.2 15.69A2.48 2.48 0 0 1 20 14.4Z"/><path stroke-width="1.6" d="M20 19.8L20 28.2M23.64 21.9L16.36 26.1M23.64 26.1L16.36 21.9"/><path stroke-width="2.8" d="M27 3.2A22 22 0 0 1 40.8 17M31.5-1A28 28 0 0 1 45 12.5"/></g></symbol></svg>
 <div class="shell">
 <header class="topbar">
   <a class="brand" href="/" data-nav="dashboard"><svg class="logo"><use href="#logoMark"/></svg><span>Oblátkovač</span></a>
   <nav class="tabs authed">
     <a class="tab" href="/" data-nav="dashboard"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg><span data-i18n="dashboard">Prehľad</span></a>
     <a class="tab" href="/settings" data-nav="settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span data-i18n="settings">Nastavenia</span></a>
-    <a class="tab" href="/api/status" target="_blank" rel="noopener noreferrer"><svg class="i" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg><span>API ↗</span></a>
-    <a class="tab" href="/metrics" target="_blank" rel="noopener noreferrer"><svg class="i" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span><span data-i18n="metrics">Metriky</span> ↗</span></a>
   </nav>
   <div class="right">
     <span id="conn" class="conn na authed"><span class="dot"></span><span id="connText">Nano<span class="st"> —</span></span></span>
+    <button id="resetStatsBtn" class="chip hidden" data-title="resetStats"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg><span class="arm-t"></span></button>
     <button id="langBtn" class="chip" title="SK / EN">SK</button>
     <button id="themeBtn" class="chip">☀</button>
     <a id="logoutBtn" class="chip logout hidden" href="/logout" data-title="logout"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></a>
@@ -194,11 +200,13 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
       <svg class="gauge" viewBox="0 0 230 148">
         <path id="gTrack" stroke="var(--track)" stroke-linecap="round"/>
         <path id="gBand" stroke="#05966957"/>
-        <path id="gDanger" stroke="#dc262661"/>
+        <g opacity=".38"><path id="gDanger" stroke="#dc2626"/><path id="gDangerEnd" stroke="#dc2626" stroke-linecap="round"/></g>
         <path id="gArc" stroke="var(--accent)" stroke-linecap="round"/>
+        <line id="gMin" stroke="var(--muted)" stroke-width="2"/>
+        <line id="gMax" stroke="var(--muted)" stroke-width="2"/>
         <line id="gTick" stroke="var(--text)" stroke-width="3.5" stroke-linecap="round"/>
         <text id="gTarget"></text>
-        <text id="gTemp" x="115" y="98" style="font:800 35px -apple-system,'Segoe UI',sans-serif;fill:var(--text)">—</text>
+        <text id="gTemp" x="115" y="100" style="font:700 46px var(--num);letter-spacing:-.02em;fill:var(--navy)">—</text>
         <text x="115" y="117" style="font-size:13px">°C</text>
         <text x="40" y="139">0</text><text id="gEnd" x="190" y="139"></text>
       </svg>
@@ -213,7 +221,8 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
         <div><div class="label" data-i18n="targetTemp">Cieľová teplota</div><div class="stepper"><button class="ctl" data-step="target" data-d="-1">−</button><b><span id="setTarget">—</span><small>°C</small></b><button class="ctl" data-step="target" data-d="1">+</button></div></div>
         <div><div class="label" data-i18n="bakeDuration">Čas pečenia</div><div class="stepper"><button class="ctl" data-step="duration" data-d="-1">−</button><b><span id="setDuration">—</span><small>s</small></b><button class="ctl" data-step="duration" data-d="1">+</button></div></div>
       </div>
-      <div class="btnrow"><button id="saveQuick" class="btn primary ctl">Uložiť</button><button id="runBtn" class="btn start ctl">▶</button></div>
+      <div class="btnrow"><button class="btn preset ctl" data-preset="preset1"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg><span id="preset1Text">—</span></button><button class="btn preset hot ctl" data-preset="preset2"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg><span id="preset2Text">—</span></button></div>
+      <div class="btnrow"><button id="saveQuick" class="btn primary ctl"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"/></svg><span id="saveQuickText">Uložiť</span></button><button id="runBtn" class="btn start ctl">▶</button></div>
     </div>
   </section>
 
@@ -233,6 +242,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
         <div class="ranges"><button data-range="900" class="active">15m</button><button data-range="1800">30m</button><button data-range="3600">1h</button><button data-range="10800">3h</button></div>
         <label class="check"><input id="showActual" type="checkbox" checked><span data-i18n="temperature">Teplota</span></label>
         <label class="check"><input id="showTarget" type="checkbox" checked><span data-i18n="targetShort">Cieľ</span></label>
+        <a class="chip" href="/api/export" download data-title="exportData"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></a>
       </div>
     </div>
     <div id="chartWrap" class="chartwrap"><svg id="chart"></svg><div id="tip" class="tip hidden"></div></div>
@@ -251,6 +261,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
     <div class="stats">
       <div class="kpi"><div class="label" data-i18n="cycleTime">Čas cyklu</div><b id="sCycle">—</b><small id="sCycleSub"></small></div>
       <div class="kpi"><div class="label" data-i18n="stability">Stabilita teploty</div><b id="sStable">—</b><small data-i18n="stabilityHint">času v pásme ±5 °C</small></div>
+      <div class="kpi"><div class="label" data-i18n="bakeTotal">Čas pečenia</div><b id="sBakeTotal">—</b><small data-i18n="bakeTotalHint">od resetu štatistík</small></div>
       <div class="kpi wide"><div class="label" data-i18n="per10">Oblátky po 10 minútach</div><div id="sBars" class="bars"></div><small data-i18n="lastHour">posledná hodina, vpravo teraz</small></div>
     </div>
   </section>
@@ -306,11 +317,24 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
         <label class="field"><span data-i18n="coilPower">Príkon špirály (W)</span><input id="coilW" class="input" type="number" min="50" max="5000" step="10"></label>
         <label class="field"><span data-i18n="autoOff">Auto-vypnutie (min)</span><input id="autoOffMin" class="input" type="number" min="0" max="240"><small class="hint" data-i18n="autoOffHint"></small></label>
       </div>
+      <div class="two">
+        <label class="field"><span data-i18n="minTempSetting">Minimálna teplota (°C)</span><input id="minTemp" class="input" type="number" step="1"></label>
+        <label class="field"><span data-i18n="maxTempSetting">Maximálna teplota (°C)</span><input id="maxTemp" class="input" type="number" step="1"></label>
+      </div>
+      <small id="tempRangeHint" class="hint"></small>
+      <div class="two">
+        <label class="field"><span data-i18n="preset1Setting">Predvoľba 1 (°C)</span><input id="preset1" class="input" type="number" step="1"></label>
+        <label class="field"><span data-i18n="preset2Setting">Predvoľba 2 (°C)</span><input id="preset2" class="input" type="number" step="1"><small class="hint" data-i18n="preset2Hint"></small></label>
+      </div>
+      <label class="field"><span data-i18n="predictSetting">Predikcia teploty (s)</span><input id="predictS" class="input" type="number" min="0" max="120" step="1"><small class="hint" data-i18n="predictHint"></small></label>
+      <label class="toggle"><span><span data-i18n="lidInverted">Obrátený snímač veka</span><small class="hint" data-i18n="lidInvertedHint"></small></span><input id="lidInverted" type="checkbox"></label>
     </div><div id="safetyNote" class="hint"></div></section>
 
     <section class="card"><div class="body">
       <div class="title" data-i18n="systemActions">Systémové akcie</div>
       <div class="two">
+        <a class="btn" href="/api/status" target="_blank" rel="noopener noreferrer"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg><span>API ↗</span></a>
+        <a class="btn" href="/metrics" target="_blank" rel="noopener noreferrer"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span><span data-i18n="metrics">Metriky</span> ↗</span></a>
         <a class="btn" href="/wifi" data-nav="wifi"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a11 11 0 0 1 14 0M1.4 9a16 16 0 0 1 21.2 0M8.5 16.1a6 6 0 0 1 7 0M12 20h.01"/></svg><span data-i18n="reconfigureWifi">Zmeniť Wi-Fi</span></a>
         <button class="btn" data-act="restart"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 6.6a9 9 0 1 1-12.8 0M12 2v10"/></svg><span data-i18n="restartDevice">Reštartovať</span></button>
         <button class="btn" data-act="wifi/forget"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2l20 20M8.5 16.1a6 6 0 0 1 7 0M5 12.5a11 11 0 0 1 5.2-2.7M19 12.5a11 11 0 0 0-2-1.5M1.4 9a16 16 0 0 1 4.3-2.8M22.6 9A16 16 0 0 0 10.7 5M12 20h.01"/></svg><span data-i18n="forgetWifi">Zabudnúť Wi-Fi</span></button>
@@ -360,13 +384,15 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
 const $=id=>document.getElementById(id),$$=s=>document.querySelectorAll(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let words={},lang='sk',theme='auto',view='',ver={},st=null,lost=false,fails=0,lastOk=Date.now(),busy=false,uploading=false,
-samples=[],log=[],heat=[],lastPoint=0,range=900,histAt=0,evAt=0,seenUp=0,dirty=false,draft={},loaded=false,fetchError='';
+samples=[],log=[],heat=[],lastPoint=0,range=900,histAt=0,evAt=0,evRev=-1,seenUp=0,dirty=false,draft={},loaded=false,fetchError='';
 const tr=k=>words[k]||k;
 const fill=(k,v)=>tr(k).replace('{value}',v);
 const num=v=>v!=null&&Number.isFinite(Number(v));
 const dec=(v,d=1)=>Number(v).toLocaleString(lang==='sk'?'sk-SK':'en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
 const secs=v=>num(v)?Math.max(0,Math.round(v))+' s':'—';
 /* card value: big number, small unit */
+/* time to the target while preheating: rate over the last ~60 s, x1.2 because the heating slows down near the target (the prediction) */
+function etaMin(d){if(!num(d.temp)||!num(d.target))return null;const rem=d.target-d.temp;if(rem<=0)return 0;const now=d.uptime,w=samples.filter(s=>s[0]>=now-60&&s[1]!=null);if(w.length<2)return null;const a=w[0],b=w[w.length-1],dt=b[0]-a[0];if(dt<10)return null;const r=(b[1]-a[1])/dt;if(r<0.01)return null;return Math.max(1,Math.ceil(rem/r*1.2/60))}
 const big=(v,unit)=>v+'<i class="unit">'+esc(unit)+'</i>';
 const bigSecs=v=>num(v)?big(Math.max(0,Math.round(v)),'s'):'—';
 function dur(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),p=n=>String(n).padStart(2,'0');return(h?p(h)+'h ':'')+p(m)+'m '+p(s%60)+'s'}
@@ -380,12 +406,18 @@ function msg(id,text,bad){$(id).textContent=text;$(id).classList.toggle('bad',!!
 try{theme=localStorage.getItem('waffleTheme')||'auto'}catch(e){}
 const darkQuery=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){document.documentElement.dataset.theme=theme==='dark'||(theme==='auto'&&darkQuery.matches)?'dark':'light';$('themeBtn').textContent={light:'☀',dark:'☾',auto:'◐'}[theme]||'◐';$('themeBtn').title=tr('theme_'+theme)}
+/* two taps: the first arms the button for 4 s, the second zeroes statistics and counters; the graph stays */
+let resetTimer=0;
+function disarmReset(){clearTimeout(resetTimer);resetTimer=0;const b=$('resetStatsBtn');b.classList.remove('arm');b.querySelector('.arm-t').textContent=''}
+$('resetStatsBtn').onclick=async()=>{if(!resetTimer){$('resetStatsBtn').classList.add('arm');$('resetStatsBtn').querySelector('.arm-t').textContent=tr('resetStatsSure');resetTimer=setTimeout(disarmReset,4000);return}
+ disarmReset();try{await post('/api/reset-stats');evRev=-1;evAt=0;toast(tr('statsResetDone'));refresh()}catch(e){toast(tr('connectionError'),true)}};
 $('themeBtn').onclick=()=>{theme={light:'dark',dark:'auto',auto:'light'}[theme]||'light';try{localStorage.setItem('waffleTheme',theme)}catch(e){}applyTheme()};
 if(darkQuery.addEventListener)darkQuery.addEventListener('change',applyTheme);
 function translate(){document.documentElement.lang=lang;$$('[data-i18n]').forEach(e=>{if(words[e.dataset.i18n]!=null)e.textContent=words[e.dataset.i18n]});$$('[data-title]').forEach(e=>{e.title=tr(e.dataset.title);e.setAttribute('aria-label',e.title)});$$('[data-eye]').forEach(labelEye);$('langBtn').textContent=lang.toUpperCase();$('password').placeholder=tr('passwordKeep');$('ssid').placeholder=tr('ssidPlaceholder');applyTheme();render();renderLog();draw()}
-async function loadWords(){const r=await fetch('/api/translations?lang='+lang,{cache:'no-store'});words=await r.json();translate()}
+async function loadWords(){const r=await fetch('/api/translations?lang='+lang,{cache:'no-cache'});words=await r.json();translate()}
 async function initLanguage(){try{const d=await(await fetch('/api/language',{cache:'no-store'})).json();lang=d.language==='sk'?'sk':'en';await loadWords()}catch(e){}}
-$('langBtn').onclick=async()=>{const next=lang==='sk'?'en':'sk';try{const r=await fetch('/api/language',{method:'POST',body:new URLSearchParams({language:next})});if(!r.ok)throw 0;lang=next;await loadWords()}catch(e){toast(tr('connectionError'),true)}};
+/* saving the language needs a login; signed out (sign-in page) it changes only on this page */
+$('langBtn').onclick=async()=>{const next=lang==='sk'?'en':'sk';try{const r=await fetch('/api/language',{method:'POST',body:new URLSearchParams({language:next})});if(!r.ok&&r.status!==401)throw 0;lang=next;await loadWords()}catch(e){toast(tr('connectionError'),true)}};
 
 /* password eyes */
 const EYE='<svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 21 21 3"/></svg>';
@@ -394,7 +426,7 @@ $$('[data-eye]').forEach(b=>{b.innerHTML=EYE;b.onclick=()=>{const i=$(b.dataset.
 
 /* navigation */
 function pathView(){const p=location.pathname;return p==='/settings'?'settings':p==='/login'?'login':p==='/'?'dashboard':'wifi'}
-function show(v){view=v;for(const n of ['dashboard','settings','wifi','login'])$('view-'+n).classList.toggle('hidden',n!==v);$$('.tab[data-nav]').forEach(a=>a.classList.toggle('active',a.dataset.nav===v));$$('.authed').forEach(e=>e.classList.toggle('hidden',v==='login'));scrollTo(0,0);if(v==='wifi'){scan();render()}if(v==='dashboard'||v==='settings'){lastOk=Date.now();refresh();draw()}}
+function show(v){view=v;for(const n of ['dashboard','settings','wifi','login'])$('view-'+n).classList.toggle('hidden',n!==v);$$('.tab[data-nav]').forEach(a=>a.classList.toggle('active',a.dataset.nav===v));$$('.authed').forEach(e=>e.classList.toggle('hidden',v==='login'));$('resetStatsBtn').classList.toggle('hidden',v!=='dashboard');disarmReset();scrollTo(0,0);if(v==='wifi'){scan();render()}if(v==='dashboard'||v==='settings'){lastOk=Date.now();refresh();draw()}}
 $$('[data-nav]').forEach(a=>a.addEventListener('click',e=>{if(view==='login')return;e.preventDefault();const v=a.dataset.nav;history.pushState(null,'',v==='dashboard'?'/':'/'+v);show(v)}));
 addEventListener('popstate',()=>show(pathView()));
 
@@ -411,20 +443,33 @@ $$('[data-step]').forEach(b=>{let wait,rep;const stop=()=>{clearTimeout(wait);cl
 b.addEventListener('pointerdown',e=>{if(e.button)return;stop();go();wait=setTimeout(()=>rep=setInterval(go,90),450)});
 ['pointerup','pointerleave','pointercancel','blur'].forEach(n=>b.addEventListener(n,stop));
 b.addEventListener('click',e=>{if(e.detail===0)go()});b.addEventListener('contextmenu',e=>e.preventDefault())});
-$('saveQuick').onclick=async()=>{if(!st)return;const sent={target:draft.target,duration:draft.duration};try{await post('/api/settings',sent);if(draft.target===sent.target&&draft.duration===sent.duration){dirty=false;st.target=sent.target;st.duration=sent.duration}toast(tr('settingsSaved'));render();refresh()}catch(e){toast(e.message||tr('connectionError'),true)}};
+async function saveQuick(){if(!st)return;const sent={target:draft.target,duration:draft.duration};try{await post('/api/settings',sent);if(draft.target===sent.target&&draft.duration===sent.duration){dirty=false;st.target=sent.target;st.duration=sent.duration}toast(tr('settingsSaved'));render();refresh()}catch(e){toast(e.message||tr('connectionError'),true)}}
+$('saveQuick').onclick=saveQuick;
+/* preset buttons: put the stored temperature into the draft like the steppers do; only Save sends it,
+   so a stray tap changes nothing on the machine */
+$$('[data-preset]').forEach(b=>b.onclick=()=>{if(!st||lost)return;const v=st[b.dataset.preset];if(!num(v))return;draft.target=v;dirty=true;render()});
 $('runBtn').onclick=async()=>{if(!st)return;try{await post('/api/control',{cmd:st.run?'STOP':'RUN'})}catch(e){toast(tr('commandFailed'),true)}refresh()};
 
-/* arc thermometer. The firmware reports the highest setpoint (maxTemp) and the critical temperature (safeTemp);
-   the red zone starts at the critical one and is as wide as the gap between the two, which is where the scale ends. */
+/* arc thermometer. The firmware reports the highest maximum Settings allow (maxTempLimit) and the critical temperature
+   (safeTemp, the maximum from Settings + 10 °C); the red zone starts at the critical one and the scale always ends
+   20 °C above maxTempLimit, so it does not change with Settings. */
 let gaugeCrit=190,gaugeEnd=200;
 const angle=t=>-105+Math.max(0,Math.min(gaugeEnd,t))/gaugeEnd*210;
 function polar(r,a){const x=(a-90)*Math.PI/180;return[(115+r*Math.cos(x)).toFixed(1),(96+r*Math.sin(x)).toFixed(1)]}
 function arc(a,b){return'M '+polar(78,a)+' A 78 78 0 '+(b-a>180?1:0)+' 1 '+polar(78,b)}
-function gauge(temp,target){$('gTrack').setAttribute('d',arc(-105,105));if(st){gaugeCrit=st.safeTemp;gaugeEnd=2*st.safeTemp-st.maxTemp}
-$('gDanger').setAttribute('d',arc(angle(gaugeCrit),105));$('gEnd').textContent=gaugeEnd;
+/* the target label sits inside the arc; further than 50° from the top it would come close to the large temperature
+   (it touches from about 56°), so there it moves outside the arc, beyond the tick's end (r 90). Its distance grows with
+   its half width (about 3.1 per digit) where the text lies across the radius and with its half height (4) at the top. */
+function labelRadius(a,text){if(Math.abs(a)<=50)return 53;const r=a*Math.PI/180;return 93+3.1*String(text).length*Math.abs(Math.sin(r))+4*Math.abs(Math.cos(r))}
+function gauge(temp,target){$('gTrack').setAttribute('d',arc(-105,105));if(st){gaugeCrit=st.safeTemp;gaugeEnd=st.maxTempLimit+20}
+/* the red zone starts square at the critical temperature; a short round-capped piece covers the track's rounded end.
+   Both sit in one group with the opacity, so where they overlap the red does not get darker. */
+$('gDanger').setAttribute('d',arc(angle(gaugeCrit),105));$('gDangerEnd').setAttribute('d',arc(104.9,105));$('gEnd').textContent=gaugeEnd;
+/* thin marks across the arc at the minimum and maximum from Settings */
+for(const[id,v]of[['gMin',!lost&&st?st.minTemp:null],['gMax',!lost&&st?st.maxTemp:null]]){const e=$(id),ok=num(v);e.style.display=ok?'':'none';if(ok){const a=angle(v),p=polar(70,a),q=polar(86,a);e.setAttribute('x1',p[0]);e.setAttribute('y1',p[1]);e.setAttribute('x2',q[0]);e.setAttribute('y2',q[1])}}
 const has=num(target);for(const id of['gBand','gTick','gTarget'])$(id).style.display=has?'':'none';
-if(has){$('gBand').setAttribute('d',arc(angle(target-5),angle(+target+5)));const a=angle(target),p=polar(66,a),q=polar(90,a),l=polar(53,a),k=$('gTick');k.setAttribute('x1',p[0]);k.setAttribute('y1',p[1]);k.setAttribute('x2',q[0]);k.setAttribute('y2',q[1]);$('gTarget').setAttribute('x',l[0]);$('gTarget').setAttribute('y',+l[1]+4);$('gTarget').textContent=target}
-const ok=num(temp);$('gArc').style.display=ok?'':'none';if(ok)$('gArc').setAttribute('d',arc(-105,Math.max(-103,angle(temp))));$('gTemp').textContent=ok?Number(temp).toFixed(1):'N/A';$('gTemp').style.fill=ok?'var(--text)':'var(--faint)'}
+if(has){$('gBand').setAttribute('d',arc(angle(target-5),angle(+target+5)));const a=angle(target),p=polar(66,a),q=polar(90,a),l=polar(labelRadius(a,target),a),k=$('gTick');k.setAttribute('x1',p[0]);k.setAttribute('y1',p[1]);k.setAttribute('x2',q[0]);k.setAttribute('y2',q[1]);$('gTarget').setAttribute('x',l[0]);$('gTarget').setAttribute('y',+l[1]+4);$('gTarget').textContent=target}
+const ok=num(temp);$('gArc').style.display=ok?'':'none';if(ok)$('gArc').setAttribute('d',arc(-105,Math.max(-103,angle(temp))));$('gTemp').textContent=ok?Math.round(temp):'N/A';$('gTemp').style.fill=ok?'var(--navy)':'var(--faint)'}
 
 /* dashboard rendering. lost: ESP32 does not answer. nanoOff: it answers, but has no Nano data. */
 function setNA(id,na,html){const e=$(id);e.classList.toggle('na',na);if(na)e.textContent='N/A';else e.innerHTML=html}
@@ -437,27 +482,29 @@ function render(){
  $$('.ctl').forEach(b=>b.disabled=lost||!d);
  const run=!!d&&d.run;$('runBtn').disabled=lost||!d||(!run&&(nanoOff||d.fault));
  $('runBtn').className='btn ctl '+(run?'stop':'start');$('runBtn').textContent=run?'■ '+tr('stop'):'▶ '+tr('start');
- $('saveQuick').className='btn ctl '+(dirty?'dirty':'primary');$('saveQuick').textContent=tr(dirty?'saveChanges':'save');
+ $('saveQuick').className='btn ctl '+(dirty?'dirty':'primary');$('saveQuickText').textContent=tr(dirty?'saveChanges':'save');
  $('hero').className='hero '+state;
  $('badge').textContent=tr(state==='alarm'?(nanoOff?'hero_nano':d.fault?'hero_sensor':'hero_overtemp'):'hero_'+state);
  if(d&&!dirty){draft={target:d.target,duration:d.duration}}
  $('setTarget').textContent=d&&!lost?draft.target:'—';$('setDuration').textContent=d&&!lost?draft.duration:'—';
+ $$('[data-preset]').forEach(b=>{const v=d&&!lost?d[b.dataset.preset]:null;b.querySelector('span').textContent=num(v)?v+' °C':'—';b.title=num(v)?fill('presetTitle',v):''});
  gauge(off?null:d.temp,d&&!lost?draft.target:null);
  const hp=$('heaterPill'),hold=!off&&run&&d.preheated&&!d.heater;
  hp.className='pill'+(off?'':d.heater?' heat':hold?' ok':' idle');
  $('heaterText').textContent=off?'N/A':tr(d.heater?'heaterOn':hold?'heaterHold':'heaterOff');
  const lp=$('lidPill');lp.className='pill'+(off?'':d.lidClosed?' ok':' amber');
  lp.innerHTML='<span class="dot"></span>'+esc(off?'N/A':d.lidClosed?tr('lidClosedShort'):tr('lidOpenNow')+(d.lidOpenS?' ('+d.lidOpenS+' s)':''));
- let timer='N/A',of='',sub='',pct=0;
+ let timer='N/A',of='',sub='',pct=0,etaHtml='';
  if(!off){
   of=fill('ofSeconds',d.duration);
-  if(state==='baking'){timer=d.remaining+' s';pct=Math.round(100*d.remaining/d.duration);of+=' ('+pct+' %)';sub=tr('remainingToEnd')}
-  else if(state==='done'){timer='+'+d.overtime+' s';pct=100;sub=tr('wafersDone')}
-  else if(state==='ready'){timer=d.duration+' s';pct=100;sub=tr(d.lidClosed?'readyClosed':'readyPour')}
-  else if(state==='heating'){pct=num(d.temp)?Math.min(100,Math.round(100*d.temp/d.target)):0;timer=pct+' %';sub=fill('heatingTo',d.target)}
-  else{timer=d.duration+' s';sub=tr(state==='alarm'?(d.fault?'sensorFaultErr':'hero_overtemp'):'idleHint')}
+  if(state==='baking'){timer=big(+d.remaining,'s');pct=Math.round(100*d.remaining/d.duration);of+=' ('+pct+' %)';sub=tr('remainingToEnd')}
+  else if(state==='done'){timer=big('+'+(+d.overtime),'s');pct=100;sub=tr('wafersDone')}
+  else if(state==='ready'){timer=big(+d.duration,'s');pct=100;sub=tr(d.lidClosed?'readyClosed':'readyPour')}
+  else if(state==='heating'){pct=num(d.temp)?Math.min(100,Math.round(100*d.temp/d.target)):0;timer=big(pct,'%');sub=fill('heatingTo',d.target);const e=etaMin(d);etaHtml='<span class="eta">'+esc(tr('etaTo'))+'<span class="n">'+(e==null?'—':e>99?'&gt;99':e)+'</span>'+esc(tr('etaMin'))+'</span>'}
+  else{timer=big(+d.duration,'s');sub=tr(state==='alarm'?(d.fault?'sensorFaultErr':'hero_overtemp'):'idleHint')}
  }else sub=tr(lost?'offlineDevice':'offlineNano');
- $('timer').textContent=timer;$('timer').classList.toggle('na',off);$('timerOf').textContent=of;$('timerSub').textContent=sub;$('progress').style.width=pct+'%';$('progress').style.setProperty('--track-w',$('progress').parentNode.clientWidth+'px');
+ /* the value as on the cards: number with a small grey unit (numbers only, so innerHTML is safe) */
+ $('timer').innerHTML=timer;$('timer').classList.toggle('na',off);if(etaHtml)$('timerOf').innerHTML=etaHtml;else $('timerOf').textContent=of;$('timerSub').textContent=sub;$('progress').style.width=pct+'%';$('progress').style.setProperty('--track-w',$('progress').parentNode.clientWidth+'px');
  const none=lost||!d;
  setNA('kCount',none,none?'':big(d.count,tr('pcs')));
  setNA('kRate',none,none||!num(d.rate)?'—':big(Math.round(d.rate),'/h'));
@@ -472,6 +519,7 @@ function deviation(list){let reached=false,target=null,over=0,under=0,sum=0,n=0;
 function renderStats(){const d=lost?null:st;
  setNA('sCycle',!d,d?bigSecs(d.cycleAvg):'');
  $('sCycleSub').textContent=d&&num(d.cycleMin)?'min '+d.cycleMin+' s · max '+d.cycleMax+' s':tr('cycleHint');
+ setNA('sBakeTotal',!d,d&&num(d.readyS)?(d.readyS>=3600?big(Math.floor(d.readyS/3600),'h')+' '+big(Math.floor(d.readyS%3600/60),'min'):d.readyS>=60?big(Math.floor(d.readyS/60),'min'):big(d.readyS,'s')):'—');
  setNA('sStable',!d,d&&num(d.stability)?big(Math.round(d.stability),'%'):'—');
  const p=d&&d.per10||[0,0,0,0,0,0],max=Math.max(1,...p);
  $('sBars').innerHTML=p.map(v=>'<div><span>'+(d?v:'—')+'</span><i style="height:'+Math.round(v*44/max)+'px"></i></div>').join('')}
@@ -484,12 +532,13 @@ function renderDiag(){const d=st||{},none=lost||!st,na=v=>none?'N/A':v;
  let status=tr('statusOk'),cls='green';
  if(fetchError){status=fetchError;cls='red'}else if(!d.nanoOnline){status=tr('nanoDisconnectedErr');cls='red'}else if(d.fault){status=tr('sensorFaultErr');cls='red'}else if(d.safetyTrip){status=tr('hero_overtemp');cls='red'}else if(d.run)status=tr('heatingActive');
  $('diag').innerHTML=kv(tr('ipAddress'),na(d.ip||'—'))+kv(tr('nanoStatus'),na(tr(d.nanoOnline?'nanoOnline':'nanoOffline')),none?'':d.nanoOnline?'green':'red')
- +kv(tr('hostname'),na(d.hostname?d.hostname+(d.hostname.includes('.')?'':'.local'):'—'))+kv(tr('uptime'),na(dur(d.uptime)))
+ +kv(tr('hostname'),na(d.hostname?d.hostname+(d.hostname.includes('.')?'':'.local'):'—'))+kv(tr('uptime'),na(dur(d.realUptime!=null?d.realUptime:d.uptime)))
  +kv(tr('wifiSignal'),na(signal))+kv(tr('freeRam'),na(Math.round((d.freeHeap||0)/1024)+' KB ('+frag+'% frag)'))
  +kv(tr('wifiSsid'),na(d.wifiSsid||'—'))+kv(tr('cpuLoadTemp'),na((num(d.cpuLoad)?Number(d.cpuLoad).toFixed(1)+'%':'—')+(num(d.chipTemp)?' / '+Number(d.chipTemp).toFixed(1)+' °C':'')))
  +kv(tr('encoderMode'),none||!d.nanoOnline?'N/A':d.encoderMode==='time'?tr('encoderModeTime'):d.encoderMode==='temperature'?tr('encoderModeTemp'):'—')+kv(tr('statusError'),status,cls)
  +kv(tr('resetReason'),na(d.resetReason||'—'))+kv(tr('chip'),na((d.chip||'ESP32-C3')+' ('+(d.cpuMhz||160)+' MHz)'))}
-function detail(a){const k={target_changed:'detail_temperature',temp_reached:'detail_temperature',overtemp_stop:'detail_temperature',time_changed:'detail_duration',timer_done:'detail_duration',lid_closed:'detail_open_duration',bake_complete:'detail_bake_duration'}[a.type];return k?' · '+fill(k,a.value):''}
+const RESET_NAMES=['','power-on','external','software','panic','interrupt watchdog','task watchdog','watchdog','deep sleep','brownout','SDIO'];
+function detail(a){if(a.type==='device_boot')return ' · '+(RESET_NAMES[a.value]||a.value);const k={target_changed:'detail_temperature',temp_reached:'detail_temperature',overtemp_stop:'detail_temperature',nano_rejected:'detail_temperature',time_changed:'detail_duration',timer_done:'detail_duration',lid_closed:'detail_open_duration',bake_complete:'detail_bake_duration'}[a.type];return k?' · '+fill(k,a.value):''}
 function renderLog(){$('log').innerHTML=log.length?log.slice().reverse().map(a=>'<div><time>'+(a.epoch?clock(a.epoch):'T+'+secs(a.sec))+'</time><b>'+esc(tr('evt_'+a.type)+detail(a))+'</b><small>'+(st?ago(st.uptime-a.sec):'')+'</small></div>').join(''):'<div><b>'+esc(tr('noActivities'))+'</b></div>'}
 
 /* chart: temperature, lid square wave, heating state band */
@@ -497,7 +546,9 @@ const stateColor=s=>s===1?'#dc2626':s===2?'#059669':'#2563eb';
 let geo=null;
 function draw(){const svg=$('chart'),W=$('chartWrap').clientWidth,H=265;if(!W)return;
  svg.setAttribute('viewBox','0 0 '+W+' '+H);
- const L=40,R=W-18,T=14,B=188,end=lastPoint,start=end-range,pts=samples.filter(s=>s[0]>=start);
+ /* the right edge is now (statistics clock from the status), with a live point from the status between two samples */
+ const now=st&&st.uptime>lastPoint?st.uptime:lastPoint,L=40,R=W-18,T=14,B=188,end=now,start=end-range,pts=samples.filter(s=>s[0]>=start);
+ if(st&&now>lastPoint&&num(st.temp))pts.push([now,st.temp,st.target,0,st.lidClosed?0:1]);
  const showA=$('showActual').checked,showT=$('showTarget').checked,vals=[];
  for(const s of pts){if(showA&&s[1]!=null)vals.push(s[1]);if(showT)vals.push(s[2])}
  geo=null;
@@ -510,10 +561,19 @@ function draw(){const svg=$('chart'),W=$('chartWrap').clientWidth,H=265;if(!W)re
  if(showA){const v=pts.filter(s=>s[1]!=null);if(v.length>1)o+='<path d="M'+x(v[0][0])+' '+B+v.map(s=>'L'+x(s[0])+' '+y(s[1])).join('')+'L'+x(v[v.length-1][0])+' '+B+'Z" fill="url(#grad)"/>'}
  if(showT)o+='<path d="'+line(2)+'" fill="none" stroke="#059669" stroke-width="2" stroke-dasharray="6 4"/>';
  if(showA)o+='<path d="'+line(1)+'" fill="none" stroke="var(--primary)" stroke-width="2.4" stroke-linejoin="round"/>';
- let lid='',prev=0;for(const s of pts){const yy=s[4]?206:230;lid+=lid?'L'+x(s[0])+' '+prev+'L'+x(s[0])+' '+yy:'M'+x(s[0])+' '+yy;prev=yy}
+ /* lid: exact intervals from the log (a lid_closed entry holds how long it was open); samples only for what the log no longer covers */
+ const logFrom=log.length>=100?log[0].sec:0,segs=[];
+ for(const a of log)if(a.type==='lid_closed'&&a.sec>=logFrom)segs.push([a.sec-a.value,a.sec]);
+ if(st&&!st.lidClosed)segs.push([now-(st.lidOpenS||0),now]);
+ let lid='',prev=230;if(logFrom){let p0=0;for(const s of pts){if(s[0]>=logFrom)break;const yy=s[4]?206:230;lid+=lid?'L'+x(s[0])+' '+p0+'L'+x(s[0])+' '+yy:'M'+x(s[0])+' '+yy;p0=yy}if(p0===206)lid+='L'+x(logFrom)+' 206L'+x(logFrom)+' 230'}
+ lid+=(lid?'L':'M')+x(Math.max(start,logFrom))+' 230';/* one line: low level, up for each open interval, low again; no baseline under an open lid */
+ segs.sort((p,q)=>p[0]-q[0]);const merged=[];for(const g of segs){const m=merged[merged.length-1];if(m&&g[0]-m[1]<=3)m[1]=Math.max(m[1],g[1]);else merged.push([g[0],g[1]])}
+ for(const g of merged){const a=Math.max(g[0],start,logFrom),b=Math.min(Math.max(g[1],g[0]+2),end);const open=g===merged[merged.length-1]&&st&&!st.lidClosed&&g[1]>=now-1;if(b>a||open){lid+='L'+x(a)+' 230L'+x(a)+' 206L'+x(b)+' 206'+(open?'':'L'+x(b)+' 230');if(open)prev=206}}
  o+='<path d="'+lid+'L'+R+' '+prev+'" fill="none" stroke="#d97706" stroke-width="2"/><text x="'+(R+5)+'" y="210">O</text><text x="'+(R+5)+'" y="234">'+(lang==='sk'?'Z':'C')+'</text>';
  if(heat.length){let state=heat[0][2]||heat[0][1]!==1?heat[0][1]:0,from=start;const seg=(a,b,s)=>{if(b>a)o+='<line x1="'+x(a)+'" x2="'+x(b)+'" y1="250" y2="250" stroke="'+stateColor(s)+'" stroke-width="5"/>'};
   for(const e of heat){if(e[0]<start){state=e[1];continue}if(e[0]>end)break;seg(from,e[0],state);from=e[0];state=e[1]}seg(from,end,state)}
+ /* statistics reset: orange vertical line from each stats_reset entry of the activity log */
+ for(const a of log)if(a.type==='stats_reset'&&a.sec>=start&&a.sec<=end){const xx=x(a.sec);o+='<line x1="'+xx+'" x2="'+xx+'" y1="'+T+'" y2="253" stroke="#ea580c" stroke-width="2"/>'}
  o+='<line id="cross" y1="'+T+'" y2="253" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>';
  svg.innerHTML=o;geo={L,R,W,start,pts}}
 function chartMeta(){const label={900:'15 min',1800:'30 min',3600:'1 h',10800:'3 h'}[range];$('chartMeta').textContent=samples.length+' '+tr('samples')+' · '+label+' · '+tr('updated')+' '+new Date().toLocaleTimeString()}
@@ -532,21 +592,22 @@ addEventListener('resize',draw);
 /* settings */
 function toggleStatic(){$('staticFields').classList.toggle('hidden',!$('staticIpEnabled').checked)}
 $('staticIpEnabled').onchange=toggleStatic;
-async function loadPassword(){try{const r=await fetch('/api/password',{cache:'no-store'});if(!r.ok)return;const d=await r.json();if(!$('password').value)$('password').value=d.password||''}catch(e){}}
-function populate(d){if(loaded)return;loaded=true;loadPassword();
+function populate(d){if(loaded)return;loaded=true;
  const s=d.staticIpEnabled;$('hostname').value=d.hostname||'';$('staticIpEnabled').checked=!!s;toggleStatic();$('staticIp').value=d.staticIp||d.ip||'';$('subnet').value=(s?d.subnet:d.currentSubnet||d.subnet)||'';$('gateway').value=(s?d.gateway:d.currentGateway||d.gateway)||'';$('dns').value=(s?d.dns:d.currentDns||d.dns)||'';
  $('ntpEnabled').checked=!!d.ntpEnabled;$('ntpServer').value=d.ntpServer||'pool.ntp.org';$('timezone').value=d.timezone||'Europe/Bratislava';$('timeFormat').value=d.timeFormat||'24';$('authEnabled').checked=!!d.auth;
- $('coilW').value=d.coilW;$('adminUser').value=d.adminUser||'admin';$('autoOffMin').value=d.autoOffMin}
+ $('coilW').value=d.coilW;$('adminUser').value=d.adminUser||'admin';$('autoOffMin').value=d.autoOffMin;$('predictS').value=d.predictS;
+ for(const k of['minTemp','maxTemp','preset1','preset2']){$(k).value=d[k];$(k).min=d.minTempFloor;$(k).max=d.maxTempLimit}$('lidInverted').checked=!!d.lidInverted}
 function renderSettingsInfo(){const d=st;if(!d)return;
  $('safetyNote').textContent=fill('safetyNote',d.safeTemp);
+ $('tempRangeHint').textContent=tr('tempRangeHint').replace('{min}',d.minTempFloor).replace('{max}',d.maxTempLimit);
  $('connectedTo').textContent=d.wifiConnected?tr('connectedTo')+' '+d.wifiSsid+' ('+d.wifiRssi+' dBm)':'';
  $('deviceTime').textContent=d.timeSynced&&!lost?clock(d.epoch,true):tr('notSynced');
  $('lastSync').textContent=d.lastSync?clock(d.lastSync,true):'—';
  $('timeBadge').textContent=tr(d.timeSynced?'synced':'notSynced');$('timeBadge').className='pill '+(d.timeSynced?'ok':'amber')}
 function waitForRestart(id){let n=0;const poll=async()=>{try{if((await fetch('/api/version',{cache:'no-store'})).ok){location.reload();return}}catch(e){}if(++n<40)setTimeout(poll,1500);else msg(id,tr('reconnectManually'),true)};setTimeout(poll,4000)}
 $('saveAll').onclick=async()=>{if(!loaded){msg('saveMsg',tr('connectionError'),true);return}
- const body={staticIpEnabled:$('staticIpEnabled').checked?'1':'0',ntpEnabled:$('ntpEnabled').checked?'1':'0',authEnabled:$('authEnabled').checked?'1':'0',password:$('password').value};
- for(const k of['hostname','staticIp','subnet','gateway','dns','ntpServer','timezone','timeFormat','adminUser','coilW','autoOffMin'])body[k]=$(k).value.trim();
+ const body={staticIpEnabled:$('staticIpEnabled').checked?'1':'0',ntpEnabled:$('ntpEnabled').checked?'1':'0',authEnabled:$('authEnabled').checked?'1':'0',lidInverted:$('lidInverted').checked?'1':'0',password:$('password').value};
+ for(const k of['hostname','staticIp','subnet','gateway','dns','ntpServer','timezone','timeFormat','adminUser','coilW','autoOffMin','predictS','minTemp','maxTemp','preset1','preset2'])body[k]=$(k).value.trim();
  body.timezone=$('timezone').value;
  const ipv4=v=>/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(v),inRange=(v,a,b)=>/^\d+$/.test(v)&&+v>=a&&+v<=b;
  let bad='';
@@ -555,7 +616,9 @@ $('saveAll').onclick=async()=>{if(!loaded){msg('saveMsg',tr('connectionError'),t
  else if(!body.ntpServer)bad='invalid_time_settings';
  else if(body.password&&new TextEncoder().encode(body.password).length<8)bad='password_too_short';
  else if(!/^[A-Za-z0-9._-]{3,32}$/.test(body.adminUser))bad='invalid_username';
- else if(!inRange(body.coilW,50,5000)||!inRange(body.autoOffMin,0,240))bad='invalid_heater_settings';
+ else if(!inRange(body.coilW,50,5000)||!inRange(body.autoOffMin,0,240)||!inRange(body.predictS,0,120))bad='invalid_heater_settings';
+ else if(!inRange(body.minTemp,st.minTempFloor,st.maxTempLimit)||!inRange(body.maxTemp,st.minTempFloor,st.maxTempLimit)||+body.minTemp>=+body.maxTemp)bad='invalid_temperature_range';
+ else if(!inRange(body.preset1,+body.minTemp,+body.maxTemp)||!inRange(body.preset2,+body.minTemp,+body.maxTemp))bad='invalid_preset';
  if(bad){msg('saveMsg',tr('err_'+bad),true);return}
  $('saveAll').disabled=true;
  try{const r=await post('/api/save-settings',body);if(r.restarting){msg('saveMsg',tr('settingsSaved')+' · '+tr('restarting'));waitForRestart('saveMsg');return}msg('saveMsg',tr('settingsSaved'));loaded=false;await refresh()}catch(e){msg('saveMsg',errorText(e),true)}
@@ -594,15 +657,19 @@ $('loginForm').onsubmit=async e=>{e.preventDefault();let key='';$('loginBtn').di
   key=r.status===429?'loginBlocked':r.status===401?'loginFailed':'connectionError'}catch(x){key='connectionError'}
  $('loginBtn').disabled=false;$('loginError').textContent=tr(key);$('loginError').classList.remove('hidden')};
 
-/* polling */
+/* polling. Once the Settings form is filled, the status comes without the settings (live=1); the activity log is
+   downloaded again only when the device reports new entries (evRev). */
 function setLost(){lost=true;render()}
 async function refresh(){if(busy||uploading||(view!=='dashboard'&&view!=='settings'))return;busy=true;
- try{const d=await get('/api/status');fetchError='';fails=0;lost=false;
+ /* only a full answer may fill the form: saving clears `loaded` while a live request can still be on its way */
+ try{const live=loaded,d=await get('/api/status'+(live?'?live=1':''));fetchError='';fails=0;lost=false;
   /* a smaller uptime means the device restarted, so the old history no longer fits */
-  if(d.uptime<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0}seenUp=d.uptime;st=d;populate(d);render();
+  const up=d.realUptime!=null?d.realUptime:d.uptime;if(up<seenUp){samples=[];log=[];heat=[];lastPoint=0;histAt=0;evAt=0;evRev=-1}seenUp=up;st=d;if(!live)populate(d);render();
   const now=Date.now();
-  if(!histAt||now-histAt>=10000){const h=await get('/api/history?from='+lastPoint);for(const s of h.samples){samples.push(s);lastPoint=Math.max(lastPoint,s[0])}samples=samples.filter(s=>s[0]>=lastPoint-10800);histAt=now;chartMeta();draw();render()}
-  if(!evAt||now-evAt>=5000){const ev=await get('/api/events');log=ev.activities||[];heat=ev.heater||[];evAt=now;renderLog();draw()}
+  if(!histAt||now-histAt>=3000){const h=await get('/api/history?from='+lastPoint);for(const s of h.samples){samples.push(s);lastPoint=Math.max(lastPoint,s[0])}samples=samples.filter(s=>s[0]>=lastPoint-10800);histAt=now;chartMeta();draw();render()}
+  /* the log is fetched as soon as the status reports a new entry; the ago labels refresh every 5 s */
+  if(!evAt||(d.evRev==null&&now-evAt>=5000)||(d.evRev!=null&&d.evRev!==evRev)){const ev=await get('/api/events');log=ev.activities||[];heat=ev.heater||[];evRev=d.evRev;evAt=now;renderLog()}else if(now-evAt>=5000){evAt=now;renderLog()}
+  draw()
  }catch(e){fetchError=tr('connectionError');if(++fails>=2)setLost();else render()}
  busy=false}
 setInterval(()=>{if(!uploading&&!lost&&(view==='dashboard'||view==='settings')&&!document.hidden&&Date.now()-lastOk>4000)setLost()},500);

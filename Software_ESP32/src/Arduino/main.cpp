@@ -16,6 +16,20 @@
 #define TIMING(label, value) do { } while (0)
 #endif
 
+// Status messages on USB serial (WAFFLE_NANO_LOG in shared_config.h). Switched off, the messages and the
+// Serial port drop out of the firmware; the WAFFLE_DEBUG and WAFFLE_DEBUG_TIMING output still uses Serial.
+#if WAFFLE_NANO_LOG
+static Print &nanoLog = Serial;
+#else
+struct NullLog {
+  template <typename T> void print(const T &) {}
+  template <typename T> void print(const T &, int) {}
+  template <typename T> void println(const T &) {}
+  template <typename T> void println(const T &, int) {}
+};
+static NullLog nanoLog;
+#endif
+
 SoftwareSerial espLink(bridge::kNanoRxPin, bridge::kNanoTxPin);
 U8G2_SH1106_128X64_NONAME_1_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, i2c_scl_pin, i2c_sda_pin);
 // Sensor 0 corresponds to TEMP_SENSOR_0 (table 80) in Configuration.h and index 0 in heater_ttbl_map
@@ -24,7 +38,11 @@ thermistor therm1(thermistor_pin, 0);
 static float temperatureC = NAN;
 static int targetC = default_temp;
 static int durationS = default_time;
+// Range of the set temperature, sent by the ESP32 with every STATE and SET (its Settings page). Until the first
+// command arrives, the compiled defaults apply.
+static int limitMinC = min_temp, limitMaxC = max_temp;
 static bool runRequested = false;
+static uint8_t predictS = WAFFLE_DEFAULT_PREDICT_S;  // from STATE; no run is possible without one
 static bool runInterlockLatch = false;
 static bool heaterOn = false;
 static bool lidClosed = false;
@@ -54,9 +72,17 @@ static uint32_t displayCount = 0;
 static uint32_t displayRemaining = 0;
 static uint32_t displayOvertime = 0;
 static uint8_t displayMode = 0;
-static bool timerBeepActive = false;
-static uint32_t timerBeepOffAt = 0;
+static uint8_t beepCount = 0;         // pulses in the pattern playing, 0 = silent
+static uint8_t beepIndex = 0;         // pulse playing or next to play
+static uint8_t beepLongMask = 0;      // bit i set: pulse i is long
+static bool beepOn = false;
+static uint32_t beepToggleAt = 0;
 static bool targetReachedBeeped = false;
+static bool lastAutoOffAlarm = false;  // the auto-off flag of the last STATE, to beep on its rising edge
+static bool linkLostWhileRunning = false;
+// Fault alarms, in order of priority: overtemperature, sensor, link lost during a run.
+static bool alarmArmed[3] = {true, true, true};
+static uint32_t alarmClearSince[3] = {0, 0, 0};
 static uint8_t encoderState = 0;
 static int8_t encoderSteps = 0;
 static bool encoderButtonStable = HIGH;
@@ -65,6 +91,11 @@ static uint32_t encoderButtonChangedAt = 0;
 // Encoder button: a short press (acts on release) changes the edit mode, holding it shows the ESP32 IP address.
 static const uint16_t kShortPressMaxMs = 1000;
 static const uint16_t kIpHoldMs = 3000;
+static const uint16_t kResetHoldMs = 10000;  // held this long (the IP screen shows from 3 s on): reset statistics and counters
+static const uint16_t kResetWarnMs = 8000;   // from here the display says that the counters are about to be reset
+static uint8_t resetScreen = 0;              // 0 none, 1 holding towards the reset, 2 reset done
+static uint32_t resetDoneUntilMs = 0;        // 0 = not shown
+static bool resetHoldArmed = false;          // the current press may still reach kResetHoldMs
 static const uint16_t kIpScreenMs = 5000;
 static uint32_t encoderPressStartedMs = 0;
 static uint32_t ipScreenShownMs = 0;
@@ -86,52 +117,105 @@ static uint32_t lastBlinkMs = 0;
 // Synchronized event queue: events are sent immediately following command reception
 // to avoid bus contention on half-duplex SoftwareSerial.
 static int8_t pendingEncSteps = 0;
+static uint8_t encSendTries = 0;
 static bool pendingMode = false;
 static bool pendingStart = false;
 static bool pendingStop = false;
+static bool pendingResetStats = false;  // encoder button held for kResetHoldMs
 
-static uint8_t crc8(const char *s, size_t n) {
-  uint8_t c = 0;
-  while (n--) { c ^= (uint8_t)*s++; for (uint8_t b=0;b<8;b++) c = (c & 0x80) ? (uint8_t)((c<<1)^0x07) : (uint8_t)(c<<1); }
-  return c;
+// Temperature in 0.1 C expected predictS seconds from now: the reading plus its trend, where the reading minus its
+// slow average is the change over about 32 s. Called once per sample, also without a run, so the average is up to
+// date when one starts. A sensor fault restarts the average from the next valid reading.
+static int16_t predictTenths() {
+  static int32_t sum = 0;  // slow average in 0.1 C, times 2^predict_shift; 0 = not started
+  if (faultSensor) { sum = 0; return 0; }
+  const int16_t now10 = (int16_t)(temperatureC * 10.0f + 0.5f);
+  if (!sum) sum = (int32_t)now10 << predict_shift;
+  const int16_t trend = now10 - (int16_t)(sum >> predict_shift);
+  sum += trend;
+  return now10 + (int16_t)(((int32_t)trend * predictS) >> 5);  // shift: no 32-bit division, the flash is tight
 }
 
 static bool validFrame(char *line) {
-  char *star = strrchr(line, '*');
-  if (!star || strlen(star) != 3) {
-    Serial.print(F("[Nano Format ERR] star="));
-    Serial.println(star ? star : "null");
-    return false;
+  uint8_t calc = 0, got = 0;
+  switch (bridge::checkFrame(line, calc, got)) {
+    case bridge::kFrameOk:
+      return true;
+    case bridge::kFrameMalformed: {
+      const char *star = strrchr(line, '*');
+      nanoLog.print(F("[Nano Format ERR] star="));
+      nanoLog.println(star ? star : "null");
+      return false;
+    }
+    default:
+      nanoLog.print(F("[Nano CRC ERR] calc=0x")); nanoLog.print(calc, HEX);
+      nanoLog.print(F(" got=0x")); nanoLog.print(got, HEX);
+      nanoLog.print(F(" line=")); nanoLog.println(line);
+      return false;
   }
-  uint8_t got = (uint8_t)strtoul(star + 1, nullptr, 16);
-  uint8_t calc = crc8(line, star - line);
-  if (calc != got) {
-    Serial.print(F("[Nano CRC ERR] calc=0x")); Serial.print(calc, HEX);
-    Serial.print(F(" got=0x")); Serial.print(got, HEX);
-    Serial.print(F(" line=")); Serial.println(line);
-    return false;
-  }
-  *star = '\0';
-  return true;
 }
 
 static void sendFrame(const char *payload) {
+  const uint8_t crc = bridge::frameCrc(payload, strlen(payload));
   espLink.print(payload); espLink.print('*');
-  char hex[3]; snprintf(hex, sizeof(hex), "%02X", crc8(payload, strlen(payload)));
-  espLink.println(hex);
+  espLink.print(bridge::hexDigit(crc >> 4)); espLink.println(bridge::hexDigit(crc & 0x0F));
   lastFrameSentMs = millis();
+}
+
+// Writes one protocol line into a caller's buffer and cuts it off where snprintf() would. snprintf() itself
+// would link about 1 KB of vfprintf, which the Nano's flash cannot spare.
+class LineWriter {
+ public:
+  LineWriter(char *buf, uint8_t size) : buf_(buf), size_(size), len_(0) { buf_[0] = '\0'; }
+  LineWriter &text(const char *s) {
+    while (*s && len_ + 1 < size_) buf_[len_++] = *s++;
+    buf_[len_] = '\0';
+    return *this;
+  }
+  LineWriter &ch(char c) { const char s[2] = {c, '\0'}; return text(s); }
+  LineWriter &num(long v) { char t[12]; return text(ltoa(v, t, 10)); }
+  LineWriter &unum(unsigned long v) { char t[11]; return text(ultoa(v, t, 10)); }
+
+ private:
+  char *buf_;
+  uint8_t size_, len_;
+};
+
+// Buzzer patterns, played from loop() without blocking: `pulses` beeps WAFFLE_BUZZER_GAP_MS apart, short
+// (WAFFLE_BUZZER_SHORT_MS) or, where bit i of `longMask` is set, long (WAFFLE_BUZZER_BEEP_MS). A new pattern replaces
+// one still playing.
+static uint16_t beepPulseMs(uint8_t i) { return (beepLongMask >> i) & 1 ? WAFFLE_BUZZER_BEEP_MS : WAFFLE_BUZZER_SHORT_MS; }
+
+static void startBeep(uint8_t pulses, uint8_t longMask) {
+  beepCount = pulses; beepIndex = 0; beepLongMask = longMask; beepOn = true;
+  beepToggleAt = millis() + beepPulseMs(0);
+  digitalWrite(buzzer_pin, HIGH);
+}
+
+static void updateBeep(uint32_t now) {
+  if (beepCount == 0 || (int32_t)(now - beepToggleAt) < 0) return;
+  if (beepOn) {
+    beepOn = false;
+    if (++beepIndex >= beepCount) beepCount = 0;
+    beepToggleAt = now + WAFFLE_BUZZER_GAP_MS;
+  } else {
+    beepOn = true;
+    beepToggleAt = now + beepPulseMs(beepIndex);
+  }
+  digitalWrite(buzzer_pin, beepOn ? HIGH : LOW);
 }
 
 static void sendEvent(const char *event, const char *value = nullptr) {
   char payload[40];
-  if (value) snprintf(payload, sizeof(payload), "EV,%lu,%s,%s", (unsigned long)++txSeq, event, value);
-  else snprintf(payload, sizeof(payload), "EV,%lu,%s", (unsigned long)++txSeq, event);
+  LineWriter line(payload, sizeof(payload));
+  line.text("EV,").unum(++txSeq).ch(',').text(event);
+  if (value) line.ch(',').text(value);
   sendFrame(payload);
 }
 
 static void sendAck(const char *seq, bool accepted) {
   char payload[32];
-  snprintf(payload, sizeof(payload), "ACK,%s,%s", seq, accepted ? "OK" : "ERR");
+  LineWriter(payload, sizeof(payload)).text("ACK,").text(seq).ch(',').text(accepted ? "OK" : "ERR");
   sendFrame(payload);
 }
 
@@ -141,9 +225,8 @@ static void sendTelemetry() {
   if (lidClosed != reportedLid) { reportedLid = lidClosed; TIMING("lid-sent", lidClosed); }
 #endif
   char out[bridge::kMaxLineLength];
-  // AVR printf does not enable floating-point formatting by default; %.1f
-  // becomes '?' on Nano. Encode tenths as integers and format the decimal
-  // point ourselves so the existing ESP32 protocol/parser stays unchanged.
+  // The temperature goes out in tenths with the decimal point written by hand, so no floating-point
+  // formatting is needed and the ESP32 parser reads the same "IO" line as before.
   int tempTenths = -10;
   if (!isnan(temperatureC) && !faultSensor) {
     tempTenths = (int)(temperatureC * 10.0f + (temperatureC >= 0.0f ? 0.5f : -0.5f));
@@ -151,18 +234,18 @@ static void sendTelemetry() {
   int tempWhole = tempTenths / 10;
   int tempFraction = tempTenths % 10;
   if (tempFraction < 0) tempFraction = -tempFraction;
-  snprintf(out, sizeof(out), "IO,%lu,%d.%d,%u,%u,%u,%u,%lu,%u,%d,%d",
-    (unsigned long)++txSeq,
-    tempWhole,
-    tempFraction,
-    lidClosed ? 1 : 0,
-    heaterOn ? 1 : 0,
-    faultSensor ? 1 : 0,
-    encoderEditMode,
-    (unsigned long)lidOpenSeconds,
-    linkUp ? 1 : 0,
-    targetC,
-    durationS);
+  // IO,seq,temp,lidClosed,heater,fault,editMode,lidOpenS,link,target,duration
+  LineWriter line(out, sizeof(out));
+  line.text("IO,").unum(++txSeq)
+      .ch(',').num(tempWhole).ch('.').num(tempFraction)
+      .ch(',').unum(lidClosed ? 1 : 0)
+      .ch(',').unum(heaterOn ? 1 : 0)
+      .ch(',').unum(faultSensor ? 1 : 0)
+      .ch(',').unum(encoderEditMode)
+      .ch(',').unum(lidOpenSeconds)
+      .ch(',').unum(linkUp ? 1 : 0)
+      .ch(',').num(targetC)
+      .ch(',').num(durationS);
   sendFrame(out);
   telemetryLid = lidClosed;
   lidOpenSeconds = 0;
@@ -177,27 +260,52 @@ static void flushPendingEvents() {
     sendEvent("START");
     pendingStart = false;
   }
+  if (pendingResetStats) {
+    sendEvent("RESETSTATS");
+    pendingResetStats = false;
+  }
   // pendingMode is now handled locally on Nano (encoder edit mode cycles 0->1->2->0)
   pendingMode = false;
   // Sync the final absolute values so the ESP32 does not have to infer which
   // setting an encoder delta belongs to.
   if (encoderEditMode == 0 && pendingEncSteps != 0) {
-    char payload[48];
-    snprintf(payload, sizeof(payload), "EV,%lu,SET,%d,%d",
-      (unsigned long)++txSeq, targetC, durationS);
-    sendFrame(payload);
-    pendingEncSteps = 0;
+    if (encSendTries < 4) {
+      char payload[48];
+      LineWriter(payload, sizeof(payload)).text("EV,").unum(++txSeq).text(",SET,").num(targetC).ch(',').num(durationS);
+      sendFrame(payload);
+      encSendTries++;
+    } else {
+      pendingEncSteps = 0;  // gave up: the ESP32's value wins
+    }
   }
+  if (pendingEncSteps == 0) encSendTries = 0;
 }
 
 static void rejectCommand(const char *seq, const char *reason, const char *command = nullptr) {
-  Serial.print(F("[Nano] Rejected ESP command seq=")); Serial.print(seq);
-  Serial.print(F(" reason=")); Serial.print(reason);
-  if (command) { Serial.print(F(" command=")); Serial.print(command); }
-  Serial.print(F(" lastSeq=")); Serial.print(lastCommandSeq);
-  Serial.print(F(" target=")); Serial.print(targetC);
-  Serial.print(F(" time=")); Serial.println(durationS);
+  nanoLog.print(F("[Nano] Rejected ESP command seq=")); nanoLog.print(seq);
+  nanoLog.print(F(" reason=")); nanoLog.print(reason);
+  if (command) { nanoLog.print(F(" command=")); nanoLog.print(command); }
+  nanoLog.print(F(" lastSeq=")); nanoLog.print(lastCommandSeq);
+  nanoLog.print(F(" target=")); nanoLog.print(targetC);
+  nanoLog.print(F(" time=")); nanoLog.println(durationS);
   sendAck(seq, false);
+}
+
+// Changes the set temperature. Raising it during a run does not start the preheating again: "ready" and the
+// setpoint beep belong to the run, as on the ESP32; the heater simply heats to the new value.
+static void setTarget(int newTarget) { targetC = newTarget; }
+
+// Reads the temperature range at the end of STATE and SET. Older ESP32 firmware sends none: the compiled defaults
+// apply, so the link keeps working until both boards are updated. False when it is outside the compiled bounds.
+static bool parseTempRange(const char *lo, const char *hi, int &minC, int &maxC) {
+  if (!lo || !hi) {
+    minC = min_temp;
+    maxC = max_temp;
+    return true;
+  }
+  minC = atoi(lo);
+  maxC = atoi(hi);
+  return minC >= temp_floor && maxC <= max_temp && minC < maxC;
 }
 
 static void handleFrame(char *line) {
@@ -210,7 +318,7 @@ static void handleFrame(char *line) {
   char *cmd = strtok_r(nullptr, ",", &save);
   if (!cmd) return;
   if (strcmp(cmd, "HELLO") == 0) {
-    Serial.print(F("[Nano] Accepted HELLO seq=")); Serial.println(incomingSeq);
+    nanoLog.print(F("[Nano] Accepted HELLO seq=")); nanoLog.println(incomingSeq);
     lastCommandSeq = incomingSeq; haveCommandSeq = true;
     lastHeartbeat = millis(); linkUp = true; runRequested = false; runInterlockLatch=true; heaterOn = false;
     digitalWrite(relay_pin, LOW);
@@ -234,16 +342,21 @@ static void handleFrame(char *line) {
   if (strcmp(cmd, "SET") == 0) {
     char *t = strtok_r(nullptr, ",", &save);
     char *d = strtok_r(nullptr, ",", &save);
+    char *lo = strtok_r(nullptr, ",", &save);
+    char *hi = strtok_r(nullptr, ",", &save);
+    int newMin = 0, newMax = 0;
+    if (!parseTempRange(lo, hi, newMin, newMax)) { rejectCommand(seq, "value_out_of_range", cmd); return; }
     int newTarget = t ? atoi(t) : -1;
     int newDuration = d ? atoi(d) : -1;
-    if (newTarget < min_temp || newTarget > max_temp || newDuration < min_time || newDuration > max_time) {
+    if (newTarget < newMin || newTarget > newMax || newDuration < min_time || newDuration > max_time) {
       rejectCommand(seq, "value_out_of_range", cmd); return;
     }
     lastCommandSeq = incomingSeq; haveCommandSeq = true; lastHeartbeat = millis(); linkUp = true;
-    targetC = newTarget; durationS = newDuration;
+    limitMinC = newMin; limitMaxC = newMax;
+    setTarget(newTarget); durationS = newDuration;
     encoderEditMode = 0; pendingEncSteps = 0;
-    Serial.print(F("[Nano] Accepted web settings seq=")); Serial.print(incomingSeq);
-    Serial.print(F(" target=")); Serial.print(targetC); Serial.print(F(" time=")); Serial.println(durationS);
+    nanoLog.print(F("[Nano] Accepted web settings seq=")); nanoLog.print(incomingSeq);
+    nanoLog.print(F(" target=")); nanoLog.print(targetC); nanoLog.print(F(" time=")); nanoLog.println(durationS);
     sendAck(seq, true); flushPendingEvents(); sendTelemetry(); displayNeedsUpdate = true;
     return;
   }
@@ -255,22 +368,33 @@ static void handleFrame(char *line) {
   char *remaining = strtok_r(nullptr, ",", &save);
   char *overtime = strtok_r(nullptr, ",", &save);
   char *mode = strtok_r(nullptr, ",", &save);
+  char *ipField = strtok_r(nullptr, ",", &save);  // IP and range are optional: older ESP32 firmware leaves them out
+  char *lo = strtok_r(nullptr, ",", &save);
+  char *hi = strtok_r(nullptr, ",", &save);
+  char *autoOffField = strtok_r(nullptr, ",", &save);  // 1 while the ESP32 signals an auto-off shutdown; optional
+  char *predictField = strtok_r(nullptr, ",", &save);  // prediction in seconds; optional
   if (!(t && d && run && count && remaining && overtime && mode)) { rejectCommand(seq, "missing_state_field"); return; }
+  int newMin = 0, newMax = 0;
+  if (!parseTempRange(lo, hi, newMin, newMax)) { rejectCommand(seq, "value_out_of_range", cmd); return; }
+  limitMinC = newMin; limitMaxC = newMax;
+  setTarget(constrain(targetC, limitMinC, limitMaxC));  // keeps a value being edited on the encoder inside the range
   int newTarget = atoi(t), newDuration = atoi(d);
-  if (newTarget < min_temp || newTarget > max_temp || newDuration < min_time || newDuration > max_time) {
-    Serial.print(F("[Nano] Warning: state target/time out of range: target=")); Serial.print(newTarget);
-    Serial.print(F(" C time=")); Serial.print(newDuration); Serial.println(F(" s"));
-    lastCommandSeq = incomingSeq; haveCommandSeq = true; lastHeartbeat = millis(); linkUp = true;
-    sendAck(seq, true); flushPendingEvents(); sendTelemetry();
-    return;
+  // Out-of-range values are not taken over, but the rest of the state (above all the run request) still is.
+  const bool valuesOk = newTarget >= limitMinC && newTarget <= limitMaxC && newDuration >= min_time && newDuration <= max_time;
+  if (!valuesOk) {
+    nanoLog.print(F("[Nano] Warning: state target/time out of range: target=")); nanoLog.print(newTarget);
+    nanoLog.print(F(" C time=")); nanoLog.print(newDuration); nanoLog.println(F(" s"));
   }
   lastCommandSeq = incomingSeq; haveCommandSeq = true; lastHeartbeat = millis(); linkUp = true;
 #if WAFFLE_DEBUG
   Serial.print(F("[Nano] Accepted STATE seq=")); Serial.println(incomingSeq);
 #endif
   // Only overwrite target/duration from ESP32 when encoder is idle (not while user is editing)
-  if (encoderEditMode == 0 && pendingEncSteps == 0) {
-    targetC = newTarget; durationS = newDuration;
+  // A change made on the encoder is sent to the ESP32 again with each state until the state echoes it (a lost
+  // frame must not let the ESP32's old value overwrite it).
+  if (pendingEncSteps != 0 && encoderEditMode == 0 && newTarget == targetC && newDuration == durationS) { pendingEncSteps = 0; encSendTries = 0; }
+  if (valuesOk && encoderEditMode == 0 && pendingEncSteps == 0) {
+    setTarget(newTarget); durationS = newDuration;
   }
   bool requested = atoi(run) != 0;
   if (!requested) runInterlockLatch = false;
@@ -279,7 +403,6 @@ static void handleFrame(char *line) {
   displayCount = strtoul(count, nullptr, 10);
   displayRemaining = strtoul(remaining, nullptr, 10);
   displayOvertime = strtoul(overtime, nullptr, 10);
-  const char *ipField = strtok_r(nullptr, ",", &save);  // optional: older ESP32 firmware does not send it
   espIpIsAp = ipField && ipField[0] == 'P';  // 'P' = setup network, never a hex digit
   espIp = ipField ? strtoul(ipField + (espIpIsAp ? 1 : 0), nullptr, 16) : 0;
   uint8_t previousDisplayMode = displayMode;
@@ -289,11 +412,17 @@ static void handleFrame(char *line) {
   const uint32_t key = ((uint32_t)displayMode << 24) | displayRemaining;
   if (key != receivedKey) { receivedKey = key; TIMING("rx-mode", displayMode); TIMING("rx-remaining", displayRemaining); }
 #endif
+  const bool autoOffAlarm = autoOffField && atoi(autoOffField) != 0;
+  if (autoOffAlarm && !lastAutoOffAlarm) {
+    startBeep(3, 0b111);  // emergency shutdown by the auto-off: three long beeps
+    nanoLog.println(F("[Nano] Auto-off shutdown; three long beeps"));
+  }
+  lastAutoOffAlarm = autoOffAlarm;
+  const int newPredict = predictField ? atoi(predictField) : WAFFLE_DEFAULT_PREDICT_S;
+  predictS = constrain(newPredict, 0, WAFFLE_MAX_PREDICT_S);
   if (displayMode == 2 && previousDisplayMode != 2) {
-    timerBeepActive = true;
-    timerBeepOffAt = millis() + WAFFLE_BUZZER_BEEP_MS;
-    digitalWrite(buzzer_pin, HIGH);
-    Serial.println(F("[Nano] Bake timer elapsed; buzzer ON"));
+    startBeep(1, 0b1);
+    nanoLog.println(F("[Nano] Bake timer elapsed; long beep"));
   }
 
   // Synchronous response: ACK -> pending events -> IO telemetry
@@ -330,7 +459,7 @@ static void pollSerial() {
         rxLen = 0;
       }
     } else {
-      Serial.println(F("[Nano RX overflow]"));
+      nanoLog.println(F("[Nano RX overflow]"));
       rxLen = 0;
     }
   }
@@ -341,10 +470,10 @@ static void pollEncoder(uint32_t now) {
   encoderSteps += encoderTable[(encoderState << 2) | next];
   encoderState = next;
   if (encoderSteps >= 4) {
-    if (encoderEditMode != 0) encoderIdleMs = now;
+    if (encoderEditMode != 0) { encoderIdleMs = now; encSendTries = 0; }
     if (encoderEditMode == 1) {
       // Edit temperature locally; send delta to ESP32
-      targetC = constrain(targetC + 1, min_temp, max_temp);
+      setTarget(constrain(targetC + 1, limitMinC, limitMaxC));
       pendingEncSteps += 1;
       displayNeedsUpdate = true;
     } else if (encoderEditMode == 2) {
@@ -354,9 +483,9 @@ static void pollEncoder(uint32_t now) {
     }
     encoderSteps = 0;
   } else if (encoderSteps <= -4) {
-    if (encoderEditMode != 0) encoderIdleMs = now;
+    if (encoderEditMode != 0) { encoderIdleMs = now; encSendTries = 0; }
     if (encoderEditMode == 1) {
-      targetC = constrain(targetC - 1, min_temp, max_temp);
+      targetC = constrain(targetC - 1, limitMinC, limitMaxC);
       pendingEncSteps -= 1;
       displayNeedsUpdate = true;
     } else if (encoderEditMode == 2) {
@@ -374,12 +503,17 @@ static void pollEncoder(uint32_t now) {
     if (encoderButtonStable == LOW) {
       encoderPressStartedMs = now;
       encoderPressPending = true;
+      resetHoldArmed = true;
       if (ipScreenActive) {  // a press only closes the IP screen
         ipScreenActive = false;
         encoderPressPending = false;
+        resetHoldArmed = false;
         displayNeedsUpdate = true;
       }
-    } else if (encoderPressPending) {
+    } else {
+      resetHoldArmed = false;
+    }
+    if (encoderButtonStable == HIGH && encoderPressPending) {
       encoderPressPending = false;
       if (now - encoderPressStartedMs < kShortPressMaxMs) {
         // Cycle: 0 (idle) -> 1 (temp) -> 2 (time) -> 0 (idle)
@@ -398,7 +532,28 @@ static void pollEncoder(uint32_t now) {
     ipScreenShownMs = now;
     displayNeedsUpdate = true;
   }
-  if (ipScreenActive && now - ipScreenShownMs >= kIpScreenMs) {
+  if (resetHoldArmed && encoderButtonStable == LOW && now - encoderPressStartedMs >= kResetHoldMs) {
+    resetHoldArmed = false;  // once per press
+    if (linkUp) {
+      pendingResetStats = true;
+      startBeep(3, 0);  // statistics and counters are being reset
+      nanoLog.println(F("[Nano] Encoder held 10 s: statistics reset requested"));
+    } else {
+      startBeep(1, 0b1);  // no link to the ESP32: nothing was reset
+    }
+    ipScreenActive = false;
+    resetDoneUntilMs = (now + 2000UL) | 1;
+    displayNeedsUpdate = true;
+  }
+  {
+    uint8_t next = 0;
+    if (resetHoldArmed && encoderButtonStable == LOW && now - encoderPressStartedMs >= kResetWarnMs) next = 1;
+    else if (resetDoneUntilMs && (int32_t)(now - resetDoneUntilMs) < 0) next = 2;
+    else resetDoneUntilMs = 0;
+    if (next != resetScreen) { resetScreen = next; displayNeedsUpdate = true; }
+  }
+  // While the button is still held the IP screen stays: it disappears only at the reset (10 s) or on release plus 5 s.
+  if (ipScreenActive && now - ipScreenShownMs >= kIpScreenMs && !(resetHoldArmed && encoderButtonStable == LOW)) {
     ipScreenActive = false;
     displayNeedsUpdate = true;
   }
@@ -417,8 +572,33 @@ static void pollEncoder(uint32_t now) {
   }
 }
 
-// OLED graphics. The thermometer, clock and warning glyphs come from the original firmware in
-// ../Software; the flame and broken-link bitmaps (XBM) are local.
+// OLED graphics (XBM). The thermometer, clock and warning icons are the glyphs the original firmware in
+// ../Software draws from two U8g2 icon fonts, copied pixel for pixel: u8g2_font_streamline_weather_t 0x36 and
+// u8g2_font_streamline_interface_essential_circle_triangle_t 0x36 and 0x33. Storing only these three saves
+// about 1.3 KB of flash over linking both fonts. Like a font glyph, drawXBMP() also clears the unset pixels
+// of its box, so the screen looks exactly as before. The flame and broken-link bitmaps are local.
+static const unsigned char thermometerBits[] PROGMEM = {  // 14 x 21
+  0x18, 0x00, 0x24, 0x00, 0x24, 0x00, 0x24, 0x3c, 0x24, 0x00, 0x24, 0x00,
+  0x24, 0x00, 0x24, 0x3c, 0x24, 0x00, 0x24, 0x00, 0x3c, 0x00, 0x3c, 0x3c,
+  0x3c, 0x00, 0x3c, 0x00, 0x7e, 0x00, 0xdf, 0x00, 0xbf, 0x00, 0xbf, 0x00,
+  0xff, 0x00, 0x7e, 0x00, 0x3c, 0x00
+};
+static const unsigned char clockBits[] PROGMEM = {  // 21 x 21
+  0x00, 0x1f, 0x00, 0xc0, 0x60, 0x00, 0x30, 0x80, 0x01, 0x08, 0x04, 0x02,
+  0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x02, 0x04, 0x08, 0x02, 0x04, 0x08,
+  0x01, 0x04, 0x10, 0x01, 0x0e, 0x10, 0x01, 0xff, 0x10, 0x01, 0x0e, 0x10,
+  0x01, 0x04, 0x10, 0x02, 0x00, 0x08, 0x02, 0x00, 0x08, 0x04, 0x00, 0x04,
+  0x04, 0x00, 0x04, 0x08, 0x00, 0x02, 0x30, 0x80, 0x01, 0xc0, 0x60, 0x00,
+  0x00, 0x1f, 0x00
+};
+static const unsigned char warningBits[] PROGMEM = {  // 21 x 21
+  0x00, 0x04, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x11, 0x00, 0x00, 0x11, 0x00,
+  0x80, 0x20, 0x00, 0x80, 0x20, 0x00, 0x40, 0x4e, 0x00, 0x40, 0x5b, 0x00,
+  0x20, 0x97, 0x00, 0x20, 0x97, 0x00, 0x10, 0x1f, 0x01, 0x10, 0x0e, 0x01,
+  0x08, 0x0e, 0x02, 0x08, 0x00, 0x02, 0x04, 0x0e, 0x04, 0x04, 0x1f, 0x04,
+  0x02, 0x1f, 0x08, 0x02, 0x1f, 0x08, 0x01, 0x0e, 0x10, 0x01, 0x00, 0x10,
+  0xfe, 0xff, 0x0f
+};
 static const unsigned char flameBits[] PROGMEM = {
   0x40, 0x00, 0x60, 0x00, 0xe0, 0x00, 0xf0, 0x00, 0xf0, 0x01, 0xf8, 0x05,
   0xfa, 0x0d, 0xfe, 0x07, 0xff, 0x0f, 0xcf, 0x0f, 0x87, 0x0f, 0x07, 0x0f,
@@ -438,10 +618,7 @@ static const uint32_t kConnectingScreenMs = 3000UL;  // after boot, before "ESP3
 static bool warningPhase = true;                     // blinks the sensor warning
 
 static void drawSensorFaultScreen() {
-  if (warningPhase) {
-    oled.setFont(u8g2_font_streamline_interface_essential_circle_triangle_t);
-    oled.drawGlyph(53, 21, 0x33);
-  }
+  if (warningPhase) oled.drawXBMP(53, 0, 21, 21, warningBits);  // formerly glyph 0x33 with its baseline at (53, 21)
   oled.setFont(u8g2_font_7x14B_tr);
   oled.setCursor(25, 36); oled.print(F("TEMP SENSOR"));
   oled.setCursor(22, 49); oled.print(F("DISCONNECTED"));
@@ -471,10 +648,8 @@ static void drawCelsius(uint8_t x, uint8_t baseline) {
 
 // Every field starts at a fixed column, so nothing moves while a value blinks or changes width.
 static void drawMainScreen() {
-  oled.setFont(u8g2_font_streamline_weather_t);
-  oled.drawGlyph(4, 30, 0x36);   // thermometer
-  oled.setFont(u8g2_font_streamline_interface_essential_circle_triangle_t);
-  oled.drawGlyph(0, 63, 0x36);   // clock
+  oled.drawXBMP(7, 9, 14, 21, thermometerBits);  // formerly glyph 0x36 with its baseline at (4, 30)
+  oled.drawXBMP(0, 42, 21, 21, clockBits);       // formerly glyph 0x36 with its baseline at (0, 63)
   if (heaterOn) oled.drawXBMP(114, 24, 12, 16, flameBits);
 
   // Measured temperature, large and right aligned to x = 88 (digits 13 px, dot 7 px).
@@ -513,6 +688,19 @@ static void drawMainScreen() {
 static uint8_t decimalDigits(uint8_t value) { return value >= 100 ? 3 : (value >= 10 ? 2 : 1); }
 
 // Longest address is 15 characters of 7 px = 105 px.
+// From 8 s of holding the encoder button until the reset at 10 s, then for 2 s after it.
+static void drawResetScreen() {
+  oled.setFont(u8g2_font_7x14B_tr);
+  if (resetScreen == 1) {
+    oled.setCursor(15, 26); oled.print(F("Reset counters"));
+    oled.setFont(u8g2_font_6x10_tr);
+    oled.setCursor(25, 48); oled.print(F("keep holding..."));
+  } else {
+    oled.setCursor(36, 26); oled.print(F("Counters"));
+    oled.setCursor(43, 46); oled.print(F("reset OK"));
+  }
+}
+
 static void drawIpScreen() {
   oled.setFont(u8g2_font_7x14B_tr);
   oled.setCursor(36, 20); oled.print(F("ESP32 IP"));
@@ -537,6 +725,7 @@ static void renderDisplay() {
     if (faultSensor) drawSensorFaultScreen();
     else if (connecting) drawConnectingScreen();
     else if (!linkUp) drawLinkLostScreen();
+    else if (resetScreen) drawResetScreen();
     else if (ipScreenActive) drawIpScreen();
     else drawMainScreen();
   } while (oled.nextPage());
@@ -546,7 +735,7 @@ static void renderDisplay() {
 struct DisplayContent {
   int16_t tempTenths, target, duration;
   uint32_t remaining, overtime, count, ip;
-  uint8_t flags, mode, editMode;
+  uint8_t flags, mode, editMode, resetScreen;
 };
 
 static DisplayContent currentDisplayContent() {
@@ -558,26 +747,93 @@ static DisplayContent currentDisplayContent() {
   c.remaining = displayRemaining; c.overtime = displayOvertime; c.count = displayCount;
   c.mode = displayMode; c.editMode = encoderEditMode;
   c.ip = ipScreenActive ? espIp : 0;
+  c.resetScreen = resetScreen;
   c.flags = (faultSensor ? 1 : 0) | (linkUp ? 2 : 0) | (connecting ? 4 : 0) | (heaterOn ? 8 : 0)
           | ((encoderEditMode != 0 && blinkState) ? 16 : 0) | ((faultSensor && warningPhase) ? 32 : 0)
           | (ipScreenActive ? 64 : 0) | ((ipScreenActive && espIpIsAp) ? 128 : 0);
   return c;
 }
 
+// RGB LED (red D13, green D9, blue D8): the machine state, in the colours of the ESP32 SuperMini Plus.
+// The first matching row wins; the order follows the OLED screens:
+//   sensor fault                                      red, blinking every 250 ms
+//   first 3 s after power-on, no ESP32 command yet    blue, blinking every 250 ms (OLED: "Connecting...")
+//   no ESP32 link                                     red, blinking every 250 ms
+//   run: overtime, the wafer is done                  green, blinking every 500 ms
+//   run: baking (countdown)                           yellow
+//   run: setpoint reached (the buzzer has beeped)     green
+//   run: heating up                                   red
+//   no run, the ESP32 only on its setup network       purple, blinking every 500 ms
+//   no run, the ESP32 without an address              blue, blinking every 250 ms
+//   no run                                            blue
+// D13 and D8 have no PWM, so red and blue are either on or off. Green (D9) is turned down for yellow,
+// which otherwise looks green; see led_yellow_green in config.h.
+enum StatusLedColor : uint8_t { kLedOff, kLedRed, kLedGreen, kLedBlue, kLedYellow, kLedPurple, kLedWhite };
+
+struct StatusLedInputs {
+  bool sensorFault, bootConnecting, linkUp, run, preheated, setupNetwork, noAddress, autoOffAlarm;
+  uint8_t bakeMode;  // from STATE: 0 idle, 1 countdown, 2 overtime
+};
+
+static uint8_t statusLedColor(const StatusLedInputs &in, uint32_t now) {
+  uint8_t color;
+  uint16_t blinkMs = 0;
+  if (in.sensorFault) { color = kLedRed; blinkMs = 250; }
+  else if (in.bootConnecting) { color = kLedBlue; blinkMs = 250; }
+  else if (!in.linkUp) { color = kLedRed; blinkMs = 250; }
+  else if (in.autoOffAlarm) { color = kLedWhite; blinkMs = 125; }  // emergency shutdown by the auto-off
+  else if (in.run) {
+    if (in.bakeMode == 2) { color = kLedGreen; blinkMs = 500; }
+    else if (in.bakeMode == 1) color = kLedYellow;
+    else color = in.preheated ? kLedGreen : kLedRed;
+  }
+  else if (in.setupNetwork) { color = kLedPurple; blinkMs = 500; }
+  else if (in.noAddress) { color = kLedBlue; blinkMs = 250; }
+  else color = kLedBlue;
+  return (blinkMs && (now / blinkMs) % 2) ? (uint8_t)kLedOff : color;
+}
+
+// Writes the pins only when the colour changes.
+static void writeStatusLed(uint8_t color) {
+  static uint8_t shown = 0xFF;  // nothing written yet
+  if (color == shown) return;
+  shown = color;
+  digitalWrite(led_red_pin, (color == kLedRed || color == kLedYellow || color == kLedPurple || color == kLedWhite) ? HIGH : LOW);
+  digitalWrite(led_blue_pin, (color == kLedBlue || color == kLedPurple || color == kLedWhite) ? HIGH : LOW);
+  analogWrite(led_green_pin, (color == kLedGreen || color == kLedWhite) ? 255 : (color == kLedYellow ? led_yellow_green : 0));
+}
+
+static void updateStatusLed(uint32_t now) {
+  StatusLedInputs in;
+  in.sensorFault = faultSensor;
+  in.bootConnecting = !linkUp && !haveCommandSeq && now < kConnectingScreenMs;
+  in.linkUp = linkUp;
+  in.run = runRequested;
+  in.preheated = targetReachedBeeped;
+  in.setupNetwork = espIpIsAp;
+  in.noAddress = espIp == 0;
+  in.autoOffAlarm = lastAutoOffAlarm;
+  in.bakeMode = displayMode;
+  writeStatusLed(statusLedColor(in, now));
+}
+
 void setup() {
+#if WAFFLE_NANO_LOG || WAFFLE_DEBUG || WAFFLE_DEBUG_TIMING
   Serial.begin(115200);
-  Serial.println(F("[Nano] Booting I/O and thermostat firmware"));
-  Serial.print(F("[Nano] Firmware v")); Serial.print(FIRMWARE_VERSION); Serial.print(' '); Serial.print(FIRMWARE_BUILD_DATE); Serial.print(' '); Serial.println(FIRMWARE_BUILD_TIME);
+#endif
+  nanoLog.println(F("[Nano] Booting I/O and thermostat firmware"));
+  nanoLog.print(F("[Nano] Firmware v")); nanoLog.print(FIRMWARE_VERSION); nanoLog.print(' '); nanoLog.print(FIRMWARE_BUILD_DATE); nanoLog.print(' '); nanoLog.println(FIRMWARE_BUILD_TIME);
   pinMode(relay_pin, OUTPUT); pinMode(buzzer_pin, OUTPUT);
   pinMode(led_green_pin, OUTPUT); pinMode(led_red_pin, OUTPUT); pinMode(led_blue_pin, OUTPUT);
   pinMode(encoder_sw_pin, INPUT_PULLUP); pinMode(start_stop_button_pin, INPUT);
   pinMode(encoder_dt_pin, INPUT); pinMode(encoder_clk_pin, INPUT);
   pinMode(reed_contact_pin, INPUT);
   digitalWrite(relay_pin, LOW); digitalWrite(buzzer_pin, LOW);
-  if (EEPROM.read(0) >= min_temp && EEPROM.read(0) <= max_temp) targetC=EEPROM.read(0);
+  // Widest range here: the ESP32 imports the value only if it fits the range set on its Settings page.
+  if (EEPROM.read(0) >= temp_floor && EEPROM.read(0) <= max_temp) targetC=EEPROM.read(0);
   if (EEPROM.read(1) >= min_time && EEPROM.read(1) <= max_time) durationS=EEPROM.read(1);
-  Serial.print(F("[Nano] Legacy settings: target=")); Serial.print(targetC);
-  Serial.print(F(" C, duration=")); Serial.print(durationS); Serial.println(F(" s"));
+  nanoLog.print(F("[Nano] Legacy settings: target=")); nanoLog.print(targetC);
+  nanoLog.print(F(" C, duration=")); nanoLog.print(durationS); nanoLog.println(F(" s"));
   oled.begin();
   oled.setBusClock(400000); // Set U8g2 I2C bus clock to 400kHz
   espLink.begin(bridge::kBaudRate);
@@ -593,19 +849,21 @@ void loop() {
   const uint32_t now=millis();
   pollEncoder(now);
 
-  if (timerBeepActive && (int32_t)(now - timerBeepOffAt) >= 0) {
-    timerBeepActive = false;
-    digitalWrite(buzzer_pin, LOW);
-    Serial.println(F("[Nano] Timer buzzer OFF"));
-  }
+  updateBeep(now);
 
-  // The existing PCB uses LOW for the open/reset state and HIGH for closed.
-  bool rawClosed = (digitalRead(reed_contact_pin) == HIGH) != (WAFFLE_LID_SENSOR_INVERTED != 0); // see shared_config.h
-  if (rawClosed != prevLidClosed && now-lidTransitionAt >= 50) {
-    prevLidClosed=rawClosed; lidClosed=rawClosed; lidTransitionAt=now;
+  // HIGH means the lid is closed (original PCB). For the other wiring the ESP32 turns the reported state round
+  // ("Lid sensor inverted" on its Settings page); the Nano itself only passes the contact on.
+  bool rawClosed = digitalRead(reed_contact_pin) == HIGH;
+  // Debounce: the contact must read the same for WAFFLE_LID_DEBOUNCE_MS before the lid counts as opened or closed,
+  // so a flickering contact is one opening, not a burst of them.
+  static bool lidRawLast = false, lidSeen = false;
+  if (!lidSeen) { lidSeen = true; lidRawLast = prevLidClosed = lidClosed = rawClosed; lidTransitionAt = now; }
+  if (rawClosed != lidRawLast) { lidRawLast = rawClosed; lidTransitionAt = now; }
+  if (rawClosed != prevLidClosed && now-lidTransitionAt >= WAFFLE_LID_DEBOUNCE_MS) {
+    prevLidClosed=rawClosed; lidClosed=rawClosed;
     if (!lidClosed) openStartedAt=now;
     else if (openStartedAt) { lidOpenSeconds=(now-openStartedAt)/1000; openStartedAt=0; }
-  } else if (rawClosed == prevLidClosed && now-lidTransitionAt >= 50) lidClosed=rawClosed;
+  }
 
 #if WAFFLE_DEBUG_TIMING
   static bool loggedLid = false;
@@ -624,14 +882,14 @@ void loop() {
     buttonStable=rawButton;
     if (buttonStable==LOW) {
       if (runRequested || heaterOn) {
-        Serial.println(F("[Nano] Local STOP pressed; relay disabled immediately"));
+        nanoLog.println(F("[Nano] Local STOP pressed; relay disabled immediately"));
         runRequested=false; runInterlockLatch=true; heaterOn=false;
         digitalWrite(relay_pin,LOW);
         pendingStop=true;
         sendEvent("STOP"); // Send immediately so ESP reacts at once
       }
       else if (linkUp && now-lastHeartbeat < 2000) {
-        Serial.println(F("[Nano] Local START requested"));
+        nanoLog.println(F("[Nano] Local START requested"));
         pendingStart=true;
       }
     }
@@ -639,11 +897,12 @@ void loop() {
 
   linkUp = haveCommandSeq && (now - lastHeartbeat < 2000);
   if (!linkUp) {
+    if (runRequested) linkLostWhileRunning = true;  // the heater stops unexpectedly: alarm (not when idle, e.g. an ESP32 update)
     runRequested = false;
     runInterlockLatch = true;
     heaterOn = false;
     digitalWrite(relay_pin, LOW);
-  }
+  } else linkLostWhileRunning = false;
   if (now-lastSample >= 500) {
     lastSample=now;
     warningPhase = !warningPhase;
@@ -653,34 +912,52 @@ void loop() {
     if (!runRequested) targetReachedBeeped = false;
     else if (!targetReachedBeeped && !faultSensor && temperatureC >= targetC) {
       targetReachedBeeped = true;
-      timerBeepActive = true;
-      timerBeepOffAt = now + WAFFLE_BUZZER_BEEP_MS;
-      digitalWrite(buzzer_pin, HIGH);
-      Serial.println(F("[Nano] Target temperature reached; buzzer ON"));
+      startBeep(2, 0);
+      nanoLog.println(F("[Nano] Target temperature reached; two short beeps"));
     }
-    if (!linkUp || faultSensor || !runRequested) heaterOn=false;
-    else if (temperatureC >= targetC + hysteresis) heaterOn=false;
-    else if (temperatureC <= targetC - hysteresis) heaterOn=true;
+    // Fault alarms, each once when its fault appears, not repeated while it lasts; each rearms only after
+    // WAFFLE_BUZZER_ALARM_REARM_MS without that fault. Overtemperature (a valid reading at the critical temperature,
+    // Settings maximum + 10 C as the ESP32's stop; here also without a run, e.g. a stuck relay): five short beeps.
+    // Sensor fault (e.g. the thermometer unplugged): four short. Link to the ESP32 lost during a run: two short and a
+    // long one. A pattern starts only when the buzzer is silent, so two faults at once play one after the other,
+    // the more serious first.
+    const bool active[3] = {!faultSensor && temperatureC >= limitMaxC + 10, faultSensor, linkLostWhileRunning};
+    for (uint8_t i = 0; i < 3; i++) {
+      if (active[i]) {
+        if (alarmArmed[i] && beepCount == 0) {
+          alarmArmed[i] = false;
+          static const uint8_t pulses[3] = {5, 4, 3}, longMask[3] = {0, 0, 0b100};
+          startBeep(pulses[i], longMask[i]);
+          nanoLog.print(F("[Nano] Fault alarm ")); nanoLog.println(i);
+        }
+        alarmClearSince[i] = now;
+      } else if (!alarmArmed[i] && now - alarmClearSince[i] >= WAFFLE_BUZZER_ALARM_REARM_MS) {
+        alarmArmed[i] = true;
+      }
+    }
+    const int16_t predicted = predictTenths();
+    const int16_t band = (int16_t)(hysteresis * 10);
+    if (!linkUp || faultSensor || !runRequested || temperatureC >= limitMaxC + 10) heaterOn=false;  // the last one: independent of the target
+    else if (predicted >= targetC * 10 + band || temperatureC >= targetC + predict_max_over) heaterOn=false;
+    else if (predicted <= targetC * 10 - band) heaterOn=true;
     digitalWrite(relay_pin, heaterOn ? HIGH : LOW);
-    digitalWrite(led_red_pin, heaterOn ? HIGH : LOW);
-    digitalWrite(led_green_pin, runRequested && !heaterOn ? HIGH : LOW);
-    digitalWrite(led_blue_pin, (!linkUp || faultSensor) ? HIGH : (!runRequested ? HIGH : LOW));
   }
+  updateStatusLed(now);
   if (!linkLogInitialized || linkUp != lastLoggedLinkUp) {
-    Serial.println(linkUp ? F("[Nano] ESP UART link online") : F("[Nano] ESP UART link offline; heater forced OFF"));
+    nanoLog.println(linkUp ? F("[Nano] ESP UART link online") : F("[Nano] ESP UART link offline; heater forced OFF"));
     lastLoggedLinkUp=linkUp; linkLogInitialized=true;
   }
   if (!faultLogInitialized || faultSensor != lastLoggedFault) {
     if (faultSensor) {
-      Serial.print(F("[Nano] ERROR: thermistor fault (temp=")); Serial.print(temperatureC);
-      Serial.print(F(" C, raw ADC=")); Serial.print(analogRead(thermistor_pin)); Serial.println(F(")"));
+      nanoLog.print(F("[Nano] ERROR: thermistor fault (temp=")); nanoLog.print(temperatureC);
+      nanoLog.print(F(" C, raw ADC=")); nanoLog.print(analogRead(thermistor_pin)); nanoLog.println(F(")"));
     } else {
-      Serial.print(F("[Nano] Thermistor reading valid: ")); Serial.print(temperatureC); Serial.println(F(" C"));
+      nanoLog.print(F("[Nano] Thermistor reading valid: ")); nanoLog.print(temperatureC); nanoLog.println(F(" C"));
     }
     lastLoggedFault=faultSensor; faultLogInitialized=true;
   }
   if (heaterOn != lastLoggedHeater) {
-    Serial.println(heaterOn ? F("[Nano] Heater relay ON") : F("[Nano] Heater relay OFF"));
+    nanoLog.println(heaterOn ? F("[Nano] Heater relay ON") : F("[Nano] Heater relay OFF"));
     lastLoggedHeater=heaterOn;
   }
 

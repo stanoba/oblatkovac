@@ -20,17 +20,17 @@ Features, screenshots, build instructions, API and safety behavior are documente
 
 All screenshots show made-up sample data.
 
-<img src="Software_ESP32/img/dashboard.jpg" alt="Dashboard with arc thermometer, bake timer, status cards, temperature chart, baking statistics and diagnostics" width="900">
+<img src="Software_ESP32/docs/img/dashboard.jpg" alt="Dashboard with arc thermometer, bake timer, status cards, temperature chart, baking statistics and diagnostics" width="900">
 
-<img src="Software_ESP32/img/dashboard-dark.jpg" alt="Dashboard in the dark theme" width="900">
+<img src="Software_ESP32/docs/img/dashboard-dark.jpg" alt="Dashboard in the dark theme" width="900">
 
-<img src="Software_ESP32/img/dashboard-mobile.jpg" alt="Dashboard on a phone, light theme" width="280"> <img src="Software_ESP32/img/dashboard-mobile-dark.jpg" alt="Dashboard on a phone, dark theme" width="280">
+<img src="Software_ESP32/docs/img/dashboard-mobile.jpg" alt="Dashboard on a phone, light theme" width="280"> <img src="Software_ESP32/docs/img/dashboard-mobile-dark.jpg" alt="Dashboard on a phone, dark theme" width="280">
 
-<img src="Software_ESP32/img/settings.jpg" alt="Settings page with network, login, time, firmware upload, heating and system actions" width="600">
+<img src="Software_ESP32/docs/img/settings.jpg" alt="Settings page with network, login, time, firmware upload, heating and system actions" width="600">
 
-<img src="Software_ESP32/img/wifi.jpg" alt="Wi-Fi setup page with scanned networks" width="600">
+<img src="Software_ESP32/docs/img/wifi.jpg" alt="Wi-Fi setup page with scanned networks" width="600">
 
-<img src="Software_ESP32/img/login.jpg" alt="Login page" width="600">
+<img src="Software_ESP32/docs/img/login.jpg" alt="Login page" width="600">
 
 ## Bundled libraries
 
@@ -45,7 +45,7 @@ See `Software/lib/README` for details about each bundled library.
 
 ## Development tips
 
-- Hardware logic switches in `Software_ESP32/include/shared_config.h`: `WAFFLE_LID_SENSOR_INVERTED` (reversed lid sensor) and `WAFFLE_WIFI_LED_ACTIVE_HIGH` (polarity of the blue Wi-Fi LED). Hold the encoder button for 3 s to show the ESP32 IP address on the OLED.
+- A reversed lid sensor is set with **Lid sensor inverted** on the ESP32's Settings page (it replaces the former `WAFFLE_LID_SENSOR_INVERTED`; if you had set that to 1, switch the setting on after updating). The polarity of the blue Wi-Fi LED is `WAFFLE_WIFI_LED_ACTIVE_HIGH` in `Software_ESP32/include/shared_config.h`. Hold the encoder button for 3 s to show the ESP32 IP address on the OLED.
 - If you change pin assignments, update `Software/src/pins.h` and rebuild for your target.
 - Use PlatformIO's verbose build (`pio run -v`) to see full compiler/linker output when troubleshooting.
 - To add a board environment, edit `platformio.ini` and add matching pin defines in the sketch as needed.
