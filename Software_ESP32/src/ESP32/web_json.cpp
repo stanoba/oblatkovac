@@ -67,7 +67,7 @@ void writeStatus(ChunkedOut &o, bool live) {
   o.raw(",\"encoderMode\":").raw(encoderEditState == 2 ? "\"time\"" : (encoderEditState == 1 ? "\"temperature\"" : "\"none\""));
   if (!live) o.raw(",\"nanoAckSeq\":").u32(lastAckSeq).raw(",\"nanoAckOk\":").boolean(lastAckOk);
   o.raw(",\"heater\":").boolean(heaterOn).raw(",\"lidClosed\":").boolean(lidClosed).raw(",\"nanoOnline\":").boolean(nanoUp);
-  o.raw(",\"fault\":").boolean(sensorFault).raw(",\"run\":").boolean(runEnabled).raw(",\"count\":").u32(completed);
+  o.raw(",\"fault\":").boolean(sensorFault).raw(",\"run\":").boolean(runEnabled).raw(",\"count\":").u32(completed).raw(",\"lifetimeBakes\":").u32(lifetimeBakes);
   o.raw(",\"remaining\":").u32(remainingS()).raw(",\"overtime\":").u32(overtimeS);
   o.raw(",\"bakeAvg\":").f1OrNull(avgBake()).raw(",\"openAvg\":").f1OrNull(avgOpen()).raw(",\"rate\":").f1OrNull(ratePerHour());
   o.raw(",\"uptime\":").u32(uptimeS()).raw(",\"realUptime\":").u32(bootUptimeS()).raw(",\"wifiConnected\":").boolean(wifiUp);
@@ -240,7 +240,7 @@ void writeExport(ChunkedOut &o) {
   o.raw(",\n    \"autoOffMin\": ").i32(autoOffMin).raw(",\n    \"lidInverted\": ").boolean(lidSensorInverted);
   o.raw(",\n    \"safeTemp\": ").i32(safeTempC()).raw(",\n    \"predictS\": ").i32(predictS);
 
-  o.raw("\n  },\n  \"stats\": {\n    \"completed\": ").u32(completed).raw(",\n    \"openingEvents\": ").u32(openingEvents);
+  o.raw("\n  },\n  \"stats\": {\n    \"completed\": ").u32(completed).raw(",\n    \"lifetimeBakes\": ").u32(lifetimeBakes).raw(",\n    \"openingEvents\": ").u32(openingEvents);
   o.raw(",\n    \"bakeAvgS\": ").f1OrNull(avgBake()).raw(",\n    \"lidOpenAvgS\": ").f1OrNull(avgOpen());
   o.raw(",\n    \"ratePerHour\": ").f1OrNull(ratePerHour());
   o.raw(",\n    \"cycleAvgS\": ");
@@ -330,6 +330,7 @@ void writeMetrics(ChunkedOut &o) {
   metric(o, "oblatkovac_lid_open", "gauge", "Lid open state").u32(lidClosed ? 0 : 1).ch('\n');
   metric(o, "oblatkovac_nano_link_up", "gauge", "Nano UART link state").u32(nanoUp ? 1 : 0).ch('\n');
   metric(o, "oblatkovac_completed_bakes_total", "counter", "Completed bakes since boot").u32(completed).ch('\n');
+  metric(o, "oblatkovac_lifetime_bakes_total", "counter", "Wafers baked over the device lifetime (not reset)").u32(lifetimeBakes).ch('\n');
   metric(o, "oblatkovac_open_events_total", "counter", "Lid opening events since boot or the last statistics reset").u32(openingEvents).ch('\n');
   metric(o, "oblatkovac_average_bake_duration_seconds", "gauge", "Average completed bake duration incl overtime")
       .f1(isnan(avgBake()) ? 0 : avgBake()).ch('\n');

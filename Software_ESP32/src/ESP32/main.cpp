@@ -31,6 +31,7 @@ void setup() {
   diagBegin();
   nanoLinkBegin();
   loadSettings();
+  lifetimeLoad();
   persistBegin();
   addActivity("device_boot", (int32_t)esp_reset_reason());  // value: esp_reset_reason_t, e.g. 1 power-on, 3 software
   configureTime();

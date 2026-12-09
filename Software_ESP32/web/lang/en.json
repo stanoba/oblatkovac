@@ -36,7 +36,7 @@
   "hourEstimate":"Per hour","atCurrentPace":"at the current pace","avgBakeShort":"Avg. bake","setSeconds":"set to {value} s",
   "avgSwap":"average swap","overUnder":"over / under","chartTitle3":"Temperature, lid and heating","targetShort":"Target",
   "stateIdle":"Idle","stateHeating":"Heating","stateReady":"Ready","bakeStats":"Baking statistics",
-  "cycleTime":"Cycle time","cycleHint":"average wafer to wafer","bakeTotal":"Baking time","bakeTotalHint":"since statistics reset","stability":"Temp. stability","stabilityHint":"of time within ±5 °C",
+  "cycleTime":"Cycle time","cycleHint":"average wafer to wafer","bakeTotal":"Baking time","bakeTotalHint":"since statistics reset","lifetimeBakes":"Total baked","lifetimeBakesHint":"lifetime, never reset","stability":"Temp. stability","stabilityHint":"of time within ±5 °C",
   "per10":"Wafers per 10 minutes","lastHour":"last hour, now on the right",
   "energyBatch":"Energy","energyBatchSub":"estimate since power-on",
   "agoFmt":"{value} ago","securityTitle":"Web and OTA security","passwordKeep":"Empty = keep the current one","currentVersion":"Current version",

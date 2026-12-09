@@ -144,8 +144,12 @@ void noteCycle(uint32_t nowS) {
   lastCycleDoneMs = ms;
 }
 
+uint32_t lifetimeBakes = 0;
+void lifetimeLoad() { lifetimeBakes = prefs.getUInt("lifeBakes", 0); }
+
 void noteBakeTime(uint32_t nowS, uint32_t bakeS) {
   completed++;
+  prefs.putUInt("lifeBakes", ++lifetimeBakes);  // one NVS write per finished wafer
   bakeDurationSum += bakeS;
   bakeDurationN++;
   completedTimes.push() = nowS;

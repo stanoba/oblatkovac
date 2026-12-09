@@ -39,6 +39,9 @@ uint32_t uptimeS();
 uint32_t bootUptimeS();  // real seconds since this boot
 void statsSetClockBase(uint32_t baseS);
 // Zeroes the statistics and counters; history, heater events and the activity log stay (a log entry is added).
+// Wafers baked over the whole life of the device: kept in NVS, not touched by statsReset() or a factory reset.
+extern uint32_t lifetimeBakes;
+void lifetimeLoad();
 void statsReset();
 
 void addActivity(const char *type, int32_t value = 0);

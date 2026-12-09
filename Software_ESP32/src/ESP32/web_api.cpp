@@ -530,6 +530,7 @@ static void handleResetStats() {
 static void handleFactoryReset() {
   if (!authorized()) return;
   prefs.clear();
+  prefs.putUInt("lifeBakes", lifetimeBakes);  // the lifetime wafer count outlives a factory reset
   persistErase();
   server.send(200, "application/json", "{\"ok\":true,\"restarting\":true}");
   scheduleRestart(500, false);  // the data was just erased: nothing to save

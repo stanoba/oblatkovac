@@ -36,7 +36,7 @@
   "hourEstimate":"Odhad za hodinu","atCurrentPace":"pri aktuálnom tempe","avgBakeShort":"Priem. pečenie","setSeconds":"nastavené {value} s",
   "avgSwap":"priemer výmeny","overUnder":"prekmit / pokles","chartTitle3":"Priebeh teploty, veka a ohrevu","targetShort":"Cieľ",
   "stateIdle":"Pohotovosť","stateHeating":"Nahrievanie","stateReady":"Pripravené","bakeStats":"Štatistika pečenia",
-  "cycleTime":"Čas cyklu","cycleHint":"priemer od oblátky po oblátku","bakeTotal":"Čas pečenia","bakeTotalHint":"od resetu štatistík","stability":"Stabilita teploty","stabilityHint":"času v pásme ±5 °C",
+  "cycleTime":"Čas cyklu","cycleHint":"priemer od oblátky po oblátku","bakeTotal":"Čas pečenia","bakeTotalHint":"od resetu štatistík","lifetimeBakes":"Celkovo upečené","lifetimeBakesHint":"za celú životnosť, nenuluje sa","stability":"Stabilita teploty","stabilityHint":"času v pásme ±5 °C",
   "per10":"Oblátky po 10 minútach","lastHour":"posledná hodina, vpravo teraz",
   "energyBatch":"Spotreba","energyBatchSub":"odhad od zapnutia zariadenia",
   "agoFmt":"pred {value}","securityTitle":"Zabezpečenie webu a OTA","passwordKeep":"Prázdne = ponechať doterajšie","currentVersion":"Aktuálna verzia",

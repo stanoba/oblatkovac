@@ -106,7 +106,7 @@ button:disabled,.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);font-weight:600}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:12px;height:3px;border-radius:2px}
-.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,3fr);gap:12px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:12px}
 .stats .kpi{background:var(--subtle);box-shadow:none}
 .bars{display:flex;align-items:flex-end;gap:8px;height:72px;margin-top:6px}
 .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font:700 16px/1.2 var(--num);color:var(--text);height:100%}
@@ -239,7 +239,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
     <div class="head">
       <div><div class="title" data-i18n="chartTitle3">Priebeh teploty, veka a ohrevu</div><div id="chartMeta" class="sub">—</div></div>
       <div class="tools">
-        <div class="ranges"><button data-range="900" class="active">15m</button><button data-range="1800">30m</button><button data-range="3600">1h</button><button data-range="10800">3h</button></div>
+        <div class="ranges"><button data-range="900" class="active">15m</button><button data-range="1800">30m</button><button data-range="3600">1h</button><button data-range="7200">2h</button><button data-range="10800">3h</button></div>
         <label class="check"><input id="showActual" type="checkbox" checked><span data-i18n="temperature">Teplota</span></label>
         <label class="check"><input id="showTarget" type="checkbox" checked><span data-i18n="targetShort">Cieľ</span></label>
         <a class="chip" href="/api/export" download data-title="exportData"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></a>
@@ -262,6 +262,7 @@ footer{text-align:center;font:12px var(--mono);color:var(--faint);margin-top:24p
       <div class="kpi"><div class="label" data-i18n="cycleTime">Čas cyklu</div><b id="sCycle">—</b><small id="sCycleSub"></small></div>
       <div class="kpi"><div class="label" data-i18n="stability">Stabilita teploty</div><b id="sStable">—</b><small data-i18n="stabilityHint">času v pásme ±5 °C</small></div>
       <div class="kpi"><div class="label" data-i18n="bakeTotal">Čas pečenia</div><b id="sBakeTotal">—</b><small data-i18n="bakeTotalHint">od resetu štatistík</small></div>
+      <div class="kpi"><div class="label" data-i18n="lifetimeBakes">Celkovo upečené</div><b id="sLife">—</b><small data-i18n="lifetimeBakesHint">za celú životnosť, nenuluje sa</small></div>
       <div class="kpi wide"><div class="label" data-i18n="per10">Oblátky po 10 minútach</div><div id="sBars" class="bars"></div><small data-i18n="lastHour">posledná hodina, vpravo teraz</small></div>
     </div>
   </section>
@@ -520,6 +521,7 @@ function renderStats(){const d=lost?null:st;
  setNA('sCycle',!d,d?bigSecs(d.cycleAvg):'');
  $('sCycleSub').textContent=d&&num(d.cycleMin)?'min '+d.cycleMin+' s · max '+d.cycleMax+' s':tr('cycleHint');
  setNA('sBakeTotal',!d,d&&num(d.readyS)?(d.readyS>=3600?big(Math.floor(d.readyS/3600),'h')+' '+big(Math.floor(d.readyS%3600/60),'min'):d.readyS>=60?big(Math.floor(d.readyS/60),'min'):big(d.readyS,'s')):'—');
+ setNA('sLife',!d,d&&num(d.lifetimeBakes)?big(d.lifetimeBakes,tr('pcs')):'—');
  setNA('sStable',!d,d&&num(d.stability)?big(Math.round(d.stability),'%'):'—');
  const p=d&&d.per10||[0,0,0,0,0,0],max=Math.max(1,...p);
  $('sBars').innerHTML=p.map(v=>'<div><span>'+(d?v:'—')+'</span><i style="height:'+Math.round(v*44/max)+'px"></i></div>').join('')}
@@ -576,7 +578,7 @@ function draw(){const svg=$('chart'),W=$('chartWrap').clientWidth,H=265;if(!W)re
  for(const a of log)if(a.type==='stats_reset'&&a.sec>=start&&a.sec<=end){const xx=x(a.sec);o+='<line x1="'+xx+'" x2="'+xx+'" y1="'+T+'" y2="253" stroke="#ea580c" stroke-width="2"/>'}
  o+='<line id="cross" y1="'+T+'" y2="253" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>';
  svg.innerHTML=o;geo={L,R,W,start,pts}}
-function chartMeta(){const label={900:'15 min',1800:'30 min',3600:'1 h',10800:'3 h'}[range];$('chartMeta').textContent=samples.length+' '+tr('samples')+' · '+label+' · '+tr('updated')+' '+new Date().toLocaleTimeString()}
+function chartMeta(){const label={900:'15 min',1800:'30 min',3600:'1 h',7200:'2 h',10800:'3 h'}[range];$('chartMeta').textContent=samples.length+' '+tr('samples')+' · '+label+' · '+tr('updated')+' '+new Date().toLocaleTimeString()}
 function hover(e){const c=$('cross'),tip=$('tip');if(!geo||!c)return;const box=$('chartWrap').getBoundingClientRect(),px=Math.max(geo.L,Math.min(geo.R,e.clientX-box.left)),t=geo.start+(px-geo.L)/(geo.R-geo.L)*range;
  let best=geo.pts[0];for(const s of geo.pts)if(Math.abs(s[0]-t)<Math.abs(best[0]-t))best=s;
  const bx=geo.L+(best[0]-geo.start)/range*(geo.R-geo.L);c.setAttribute('x1',bx);c.setAttribute('x2',bx);c.setAttribute('visibility','visible');
